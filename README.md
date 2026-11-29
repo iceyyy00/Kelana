@@ -1,6 +1,6 @@
 # 🧭 Kelana — AI Itinerary Planner App
 
-Aplikasi perencana perjalanan cerdas berbasis **Flutter**, **Firebase**, dan **Node.js Express Backend Proxy** yang mengintegrasikan **Gemini API**, **Photon/OpenStreetMap** untuk pencarian tempat, dan **Google Directions API** untuk rute. Backend dapat dijalankan lokal atau di-deploy sebagai **Firebase Cloud Function**.
+Aplikasi perencana perjalanan cerdas berbasis **Flutter**, **Firebase**, dan **Node.js Express Backend Proxy** yang mengintegrasikan **Gemini API**, **Photon/OpenStreetMap** untuk pencarian tempat dan peta, serta **OSRM** untuk rute jalan. Backend dapat dijalankan lokal atau di-deploy sebagai **Firebase Cloud Function**.
 
 ---
 
@@ -14,9 +14,9 @@ Aplikasi perencana perjalanan cerdas berbasis **Flutter**, **Firebase**, dan **N
 3. **Pencarian Tempat (Photon/OpenStreetMap)**:
    - Menghasilkan rekomendasi tempat dari data OSM, termasuk nama, kategori, alamat, dan koordinat. Photon tidak menyediakan rating, harga, atau foto.
    - Dilengkapi fallback dataset wisata Indonesia (Semarang, Yogyakarta, Bandung, Bali) sehingga aplikasi tetap dapat didemokan tanpa koneksi Photon.
-4. **Itinerary Builder & Reasoning (Gemini + Directions API)**:
+4. **Itinerary Builder & Reasoning (Gemini + OSRM)**:
    - Gemini menyusun urutan kunjungan terbaik dengan mempertimbangkan jam operasional dan waktu makan siang/sore.
-   - Google Directions API menghitung estimasi jarak & durasi perjalanan antar tempat.
+   - OSRM menghitung geometri jalan, jarak, dan durasi antartempat; fallback estimasi diberi penanda jika layanan rute tidak tersedia.
 5. **Peta Interaktif**:
    - Menampilkan titik-titik kunjungan berurutan dengan nomor stop dan jalur rute.
 6. **Reorder Drag & Drop**:
@@ -92,19 +92,11 @@ The backend verifies Firebase ID tokens. Its local development fallback stores i
 
 ### Gemini, Photon, and Directions
 
-Gemini intent parsing/itinerary ordering and Google Directions routing run through the backend. Place search uses the public Photon API backed by OpenStreetMap and requires no API key. Create a Gemini key in Google AI Studio and enable the Directions API in Google Cloud. Set backend secrets (the CLI prompts for each value; do not commit keys):
+Gemini intent parsing/itinerary ordering and OSRM routing run through the backend. Place search uses the public Photon API backed by OpenStreetMap and requires no API key. The OSRM endpoint defaults to the public demo server; set `OSRM_BASE_URL` in `backend/.env` to use a managed OSRM instance for production. The public demo server has usage limits and no production availability guarantee. Set the Gemini backend secret (do not commit keys):
 ```bash
 firebase functions:secrets:set GEMINI_API_KEY
-firebase functions:secrets:set GOOGLE_DIRECTIONS_API_KEY
 ```
-For local backend development, copy `backend/.env.example` to `backend/.env` and set the server-side keys there.
-
-### Native Maps SDK Keys
-
-Maps SDK keys are separate from the backend Directions key. Restrict each key to its platform app and the Maps SDK; mobile keys are packaged in the app and are not secret storage.
-
-- Android: add `googleMapsApiKey=YOUR_ANDROID_KEY` to the ignored `kelana_app/android/local.properties`. The manifest reads it through the Gradle placeholder.
-- iOS: copy `kelana_app/ios/Flutter/Secrets.xcconfig.example` to `Secrets.xcconfig` in the same folder and set `GOOGLE_MAPS_API_KEY = YOUR_IOS_KEY`. That file is ignored by git and is read from `Info.plist` at startup.
+For local backend development, copy `backend/.env.example` to `backend/.env` and set the server-side configuration there. The Flutter map uses OSM tiles and displays OpenStreetMap attribution; its tile requests use Flutter's in-memory image cache.
 
 ### Run
 

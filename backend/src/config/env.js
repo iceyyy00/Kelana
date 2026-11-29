@@ -7,8 +7,8 @@ export const config = {
   get geminiApiKey() {
     return process.env.GEMINI_API_KEY || '';
   },
-  get googleDirectionsApiKey() {
-    return process.env.GOOGLE_DIRECTIONS_API_KEY || process.env.GOOGLE_MAPS_API_KEY || '';
+  get osrmBaseUrl() {
+    return process.env.OSRM_BASE_URL || 'https://router.project-osrm.org';
   },
   get mockMode() {
     return (process.env.MOCK_MODE || 'auto').toLowerCase();
@@ -17,8 +17,4 @@ export const config = {
 
 export function isGeminiAvailable() {
   return Boolean(config.geminiApiKey && config.geminiApiKey.trim() !== '');
-}
-
-export function isDirectionsAvailable() {
-  return Boolean(config.googleDirectionsApiKey && config.googleDirectionsApiKey.trim() !== '');
 }

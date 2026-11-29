@@ -314,6 +314,7 @@ export async function buildManualItinerary(
       summary: 'Belum ada tempat yang dipilih.',
       places: [],
       totalEstimatedTravelMinutes: 0,
+      routeStatus: 'unavailable',
       travelLegs: [],
       polylinePoints: [],
     };
@@ -328,11 +329,28 @@ export async function buildManualItinerary(
     categoryMatches(place, categories),
   );
   const orderedPlaces = orderByProximity(eligiblePlaces);
-  const hasCoordinates = orderedPlaces.length > 0 && orderedPlaces.every(place =>
-    Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng)));
-  const routeInfo = hasCoordinates
+  const hasCoordinates = orderedPlaces.length > 0 && orderedPlaces.every(place => {
+    const lat = Number(place.lat);
+    const lng = Number(place.lng);
+    return Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= -90 && lat <= 90 &&
+      lng >= -180 && lng <= 180 &&
+      !(lat === 0 && lng === 0);
+  });
+  const rawRouteInfo = hasCoordinates
     ? await calculateRoute(orderedPlaces)
-    : { travelLegs: [], totalEstimatedTravelMinutes: 0, polylinePoints: [] };
+    : {
+        travelLegs: [],
+        totalEstimatedTravelMinutes: 0,
+        polylinePoints: [],
+        routeStatus: 'unavailable',
+      };
+  const routeInfo = {
+    ...rawRouteInfo,
+    routeStatus: rawRouteInfo.routeStatus ||
+      (rawRouteInfo.polylinePoints.length > 1 ? 'estimated' : 'unavailable'),
+  };
   const schedule = scheduleStops(
     orderedPlaces,
     routeInfo.travelLegs,
@@ -343,7 +361,14 @@ export async function buildManualItinerary(
   let finalSchedule = schedule;
   if (hasCoordinates && schedule.stops.length > 0 &&
       schedule.stops.length < orderedPlaces.length) {
-    finalRouteInfo = await calculateRoute(schedule.stops);
+    const recalculatedRoute = await calculateRoute(schedule.stops);
+    finalRouteInfo = {
+      ...recalculatedRoute,
+      routeStatus: recalculatedRoute.routeStatus ||
+        (recalculatedRoute.polylinePoints.length > 1
+          ? 'estimated'
+          : 'unavailable'),
+    };
     finalSchedule = scheduleStops(
       schedule.stops,
       finalRouteInfo.travelLegs,
@@ -371,8 +396,12 @@ export async function buildManualItinerary(
       ? `Estimasi biaya tidak tersedia untuk ${schedule.includedWithUnknownCost} tempat; biaya tersebut tidak dihitung sebagai gratis.`
       : null,
     !hasCoordinates
-      ? 'Data koordinat tidak lengkap; waktu perjalanan dan rute tidak dihitung.'
-      : 'Waktu perjalanan merupakan estimasi dari layanan rute yang tersedia.',
+      ? 'Data koordinat tidak lengkap atau tidak valid; waktu perjalanan dan rute tidak dihitung.'
+      : finalRouteInfo.routeStatus === 'estimated'
+        ? 'Layanan rute jalan tidak tersedia; garis di peta hanya menghubungkan titik destinasi dan waktu perjalanan merupakan perkiraan.'
+        : finalRouteInfo.routeStatus === 'unavailable'
+          ? 'Pilih setidaknya dua destinasi berkoordinat valid untuk menghitung rute jalan.'
+          : 'Rute jalan dan waktu tempuh dihitung OSRM; estimasi tidak mencakup kondisi lalu lintas waktu nyata.',
     'Biaya tempat adalah estimasi, bukan harga aktual; transportasi tidak termasuk.',
   ].filter(Boolean);
 
@@ -384,6 +413,7 @@ export async function buildManualItinerary(
       (total, leg) => total + (Number(leg.durationMinutes) || 0),
       0,
     ),
+    routeStatus: finalRouteInfo.routeStatus || 'unavailable',
     travelLegs: finalRouteInfo.travelLegs.map((leg, index) => ({
       ...leg,
       estimated: true,

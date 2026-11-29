@@ -6,12 +6,11 @@ import app from './server.js';
 initializeApp();
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
-const googleDirectionsApiKey = defineSecret('GOOGLE_DIRECTIONS_API_KEY');
 
 export const backend = onRequest(
   {
     region: 'asia-southeast1',
-    secrets: [geminiApiKey, googleDirectionsApiKey],
+    secrets: [geminiApiKey],
     maxInstances: 10,
   },
   app,

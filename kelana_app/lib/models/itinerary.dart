@@ -29,6 +29,7 @@ class Itinerary {
   final List<Place> places;
   final int totalEstimatedTravelMinutes;
   final List<LatLngPoint> polylinePoints;
+  final String routeStatus;
   final String? shareCode;
 
   Itinerary({
@@ -44,16 +45,23 @@ class Itinerary {
     required this.places,
     this.totalEstimatedTravelMinutes = 0,
     this.polylinePoints = const [],
+    this.routeStatus = 'unavailable',
     this.shareCode,
   });
 
   factory Itinerary.fromJson(Map<String, dynamic> json) {
+    final polylinePoints = (json['polylinePoints'] as List<dynamic>?)
+            ?.map((pt) => LatLngPoint.fromJson(pt as Map<String, dynamic>))
+            .toList() ??
+        [];
     return Itinerary(
-      id: json['id'] as String? ?? 'itinerary_${DateTime.now().millisecondsSinceEpoch}',
+      id: json['id'] as String? ??
+          'itinerary_${DateTime.now().millisecondsSinceEpoch}',
       userId: json['userId'] as String? ?? 'user_guest',
       title: json['title'] as String? ?? 'Itinerary Kelana',
       summary: json['summary'] as String? ?? '',
-      createdAt: json['createdAt'] as String? ?? DateTime.now().toIso8601String(),
+      createdAt:
+          json['createdAt'] as String? ?? DateTime.now().toIso8601String(),
       status: json['status'] as String? ?? 'saved',
       rawQuery: json['rawQuery'] as String? ?? '',
       location: json['location'] as String? ?? 'Indonesia',
@@ -66,10 +74,9 @@ class Itinerary {
           [],
       totalEstimatedTravelMinutes:
           (json['totalEstimatedTravelMinutes'] as num?)?.toInt() ?? 0,
-      polylinePoints: (json['polylinePoints'] as List<dynamic>?)
-              ?.map((pt) => LatLngPoint.fromJson(pt as Map<String, dynamic>))
-              .toList() ??
-          [],
+      polylinePoints: polylinePoints,
+      routeStatus: json['routeStatus'] as String? ??
+          (polylinePoints.length > 1 ? 'estimated' : 'unavailable'),
       shareCode: json['shareCode'] as String?,
     );
   }
@@ -88,6 +95,7 @@ class Itinerary {
       'places': places.map((p) => p.toJson()).toList(),
       'totalEstimatedTravelMinutes': totalEstimatedTravelMinutes,
       'polylinePoints': polylinePoints.map((pt) => pt.toJson()).toList(),
+      'routeStatus': routeStatus,
       'shareCode': shareCode,
     };
   }
@@ -113,6 +121,7 @@ class Itinerary {
     List<Place>? places,
     int? totalEstimatedTravelMinutes,
     List<LatLngPoint>? polylinePoints,
+    String? routeStatus,
     String? shareCode,
   }) {
     return Itinerary(
@@ -129,6 +138,7 @@ class Itinerary {
       totalEstimatedTravelMinutes:
           totalEstimatedTravelMinutes ?? this.totalEstimatedTravelMinutes,
       polylinePoints: polylinePoints ?? this.polylinePoints,
+      routeStatus: routeStatus ?? this.routeStatus,
       shareCode: shareCode ?? this.shareCode,
     );
   }

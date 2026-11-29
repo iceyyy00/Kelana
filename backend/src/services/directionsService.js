@@ -1,158 +1,241 @@
 import axios from 'axios';
-import { config, isDirectionsAvailable } from '../config/env.js';
+import { config } from '../config/env.js';
 
-/**
- * Calculate Haversine distance between two coordinates in kilometers
- */
+const ROUTE_CACHE_TTL_MS = 15 * 60 * 1000;
+const MAX_CACHED_ROUTES = 200;
+const routeCache = new Map();
+
+function isValidCoordinate(lat, lng) {
+  return Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 && lat <= 90 &&
+    lng >= -180 && lng <= 180 &&
+    !(lat === 0 && lng === 0);
+}
+
+function getCoordinates(places) {
+  return places.map(place => ({
+    lat: Number(place.lat),
+    lng: Number(place.lng),
+  }));
+}
+
+function isValidRoutePoint(point) {
+  return isValidCoordinate(point.lat, point.lng);
+}
+
 function haversineDistanceKm(lat1, lon1, lat2, lon2) {
-  const R = 6371; // Radius of the earth in km
-  const dLat = (lat2 - lat1) * (Math.PI / 180);
-  const dLon = (lon2 - lon1) * (Math.PI / 180);
+  const radiusKm = 6371;
+  const deltaLat = (lat2 - lat1) * (Math.PI / 180);
+  const deltaLng = (lon2 - lon1) * (Math.PI / 180);
   const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
     Math.cos(lat1 * (Math.PI / 180)) *
       Math.cos(lat2 * (Math.PI / 180)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
+      Math.sin(deltaLng / 2) *
+      Math.sin(deltaLng / 2);
+  return radiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/**
- * Generate interpolated coordinates between waypoints for smooth map polyline rendering
- */
-function generateMockRoutePolyline(points) {
-  if (!points || points.length < 2) return points || [];
-  const fullPath = [];
+function copyRoute(route) {
+  return {
+    ...route,
+    travelLegs: route.travelLegs.map(leg => ({ ...leg })),
+    polylinePoints: route.polylinePoints.map(point => ({ ...point })),
+  };
+}
 
-  for (let i = 0; i < points.length - 1; i++) {
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    fullPath.push({ lat: p1.lat, lng: p1.lng });
-
-    // Insert 2 intermediate smooth steps
-    const steps = 3;
-    for (let s = 1; s < steps; s++) {
-      const ratio = s / steps;
-      fullPath.push({
-        lat: p1.lat + (p2.lat - p1.lat) * ratio,
-        lng: p1.lng + (p2.lng - p1.lng) * ratio,
-      });
-    }
+function getCachedRoute(key, now) {
+  const cached = routeCache.get(key);
+  if (!cached) return null;
+  if (cached.expiresAt <= now) {
+    routeCache.delete(key);
+    return null;
   }
-  fullPath.push({ lat: points[points.length - 1].lat, lng: points[points.length - 1].lng });
-  return fullPath;
+
+  routeCache.delete(key);
+  routeCache.set(key, cached);
+  return copyRoute(cached.route);
 }
 
-/**
- * Calculate travel times and route geometry between ordered places
- */
-export async function calculateRouteAndTravelTimes(orderedPlaces) {
-  if (!orderedPlaces || orderedPlaces.length <= 1) {
+function cacheRoute(key, route, now) {
+  if (routeCache.size >= MAX_CACHED_ROUTES) {
+    routeCache.delete(routeCache.keys().next().value);
+  }
+  routeCache.set(key, {
+    route: copyRoute(route),
+    expiresAt: now + ROUTE_CACHE_TTL_MS,
+  });
+}
+
+function getRouteCacheKey(baseUrl, places, coordinates) {
+  const waypoints = coordinates.map((point, index) => [
+    places[index].placeId,
+    places[index].name,
+    point.lat,
+    point.lng,
+  ]);
+  return JSON.stringify([baseUrl, waypoints]);
+}
+
+function getEstimatedRoute(orderedPlaces) {
+  const coordinates = getCoordinates(orderedPlaces);
+  if (coordinates.some(point => !isValidRoutePoint(point))) {
     return {
       travelLegs: [],
       totalEstimatedTravelMinutes: 0,
-      polylinePoints: (orderedPlaces || []).map(p => ({ lat: p.lat, lng: p.lng }))
+      polylinePoints: [],
+      routeStatus: 'unavailable',
     };
   }
 
-  // Fallback / mock route calculation
-  const calculateHeuristicLegs = () => {
-    const travelLegs = [];
-    let totalMinutes = 0;
+  const travelLegs = [];
+  let totalEstimatedTravelMinutes = 0;
 
-    for (let i = 0; i < orderedPlaces.length - 1; i++) {
-      const from = orderedPlaces[i];
-      const to = orderedPlaces[i + 1];
-      const distKm = haversineDistanceKm(from.lat, from.lng, to.lat, to.lng);
-      
-      // Estimated urban speed in Indonesia: ~20 km/h + 5 mins buffer for traffic/parking
-      const durationMinutes = Math.max(8, Math.round((distKm / 20) * 60) + 4);
-      totalMinutes += durationMinutes;
+  for (let index = 0; index < orderedPlaces.length - 1; index++) {
+    const from = orderedPlaces[index];
+    const to = orderedPlaces[index + 1];
+    const distanceKm = haversineDistanceKm(
+      coordinates[index].lat,
+      coordinates[index].lng,
+      coordinates[index + 1].lat,
+      coordinates[index + 1].lng,
+    );
+    const durationMinutes = Math.max(
+      8,
+      Math.round((distanceKm / 20) * 60) + 4,
+    );
+    totalEstimatedTravelMinutes += durationMinutes;
+    travelLegs.push({
+      fromPlaceId: from.placeId,
+      toPlaceId: to.placeId,
+      fromName: from.name,
+      toName: to.name,
+      distanceKm: Number(distanceKm.toFixed(1)),
+      durationMinutes,
+      durationText: `${durationMinutes} menit`,
+    });
+  }
 
-      travelLegs.push({
-        fromPlaceId: from.placeId,
-        toPlaceId: to.placeId,
-        fromName: from.name,
-        toName: to.name,
-        distanceKm: parseFloat(distKm.toFixed(1)),
-        durationMinutes,
-        durationText: `${durationMinutes} menit`
-      });
+  return {
+    travelLegs,
+    totalEstimatedTravelMinutes,
+    polylinePoints: coordinates,
+    routeStatus: 'estimated',
+  };
+}
+
+function getOsrmRoute(response, orderedPlaces) {
+  const route = response?.data?.routes?.[0];
+  if (
+    response?.data?.code !== 'Ok' ||
+    !route ||
+    !Array.isArray(route.legs) ||
+    route.legs.length !== orderedPlaces.length - 1 ||
+    !Array.isArray(route.geometry?.coordinates)
+  ) {
+    throw new Error(`OSRM returned an invalid route (${response?.data?.code || 'unknown'})`);
+  }
+
+  const polylinePoints = route.geometry.coordinates.map(coordinate => ({
+    lat: Number(coordinate?.[1]),
+    lng: Number(coordinate?.[0]),
+  }));
+  if (
+    polylinePoints.length < 2 ||
+    polylinePoints.some(point => !isValidRoutePoint(point))
+  ) {
+    throw new Error('OSRM route geometry contains invalid coordinates');
+  }
+
+  let totalEstimatedTravelMinutes = 0;
+  const travelLegs = route.legs.map((leg, index) => {
+    const distanceKm = Number(leg.distance) / 1000;
+    const durationSeconds = Number(leg.duration);
+    if (
+      !Number.isFinite(distanceKm) ||
+      distanceKm < 0 ||
+      !Number.isFinite(durationSeconds) ||
+      durationSeconds < 0
+    ) {
+      throw new Error('OSRM route leg contains invalid distance or duration');
     }
 
-    const polylinePoints = generateMockRoutePolyline(orderedPlaces.map(p => ({ lat: p.lat, lng: p.lng })));
-
+    const durationMinutes = Math.round(durationSeconds / 60);
+    totalEstimatedTravelMinutes += durationMinutes;
     return {
-      travelLegs,
-      totalEstimatedTravelMinutes: totalMinutes,
-      polylinePoints
+      fromPlaceId: orderedPlaces[index].placeId,
+      toPlaceId: orderedPlaces[index + 1].placeId,
+      fromName: orderedPlaces[index].name,
+      toName: orderedPlaces[index + 1].name,
+      distanceKm: Number(distanceKm.toFixed(1)),
+      durationMinutes,
+      durationText: `${durationMinutes} menit`,
     };
-  };
+  });
 
-  if (config.mockMode === 'always' || !isDirectionsAvailable()) {
-    return calculateHeuristicLegs();
+  return {
+    travelLegs,
+    totalEstimatedTravelMinutes,
+    polylinePoints,
+    routeStatus: 'road',
+  };
+}
+
+export async function calculateRouteAndTravelTimes(
+  orderedPlaces,
+  {
+    httpClient = axios,
+    baseUrl = config.osrmBaseUrl,
+    mode = config.mockMode,
+    now = Date.now,
+  } = {},
+) {
+  if (!Array.isArray(orderedPlaces) || orderedPlaces.length <= 1) {
+    return {
+      travelLegs: [],
+      totalEstimatedTravelMinutes: 0,
+      polylinePoints: (orderedPlaces || [])
+        .map(place => ({ lat: Number(place.lat), lng: Number(place.lng) }))
+        .filter(isValidRoutePoint),
+      routeStatus: 'unavailable',
+    };
   }
+
+  const coordinates = getCoordinates(orderedPlaces);
+  if (coordinates.some(point => !isValidRoutePoint(point))) {
+    return getEstimatedRoute(orderedPlaces);
+  }
+
+  if (mode === 'always') return getEstimatedRoute(orderedPlaces);
+
+  const normalizedBaseUrl = baseUrl.replace(/\/+$/, '');
+  const cacheKey = getRouteCacheKey(normalizedBaseUrl, orderedPlaces, coordinates);
+  const cachedRoute = getCachedRoute(cacheKey, now());
+  if (cachedRoute) return cachedRoute;
+
+  const coordinatePath = coordinates
+    .map(point => `${point.lng},${point.lat}`)
+    .join(';');
 
   try {
-    const origin = `${orderedPlaces[0].lat},${orderedPlaces[0].lng}`;
-    const destination = `${orderedPlaces[orderedPlaces.length - 1].lat},${orderedPlaces[orderedPlaces.length - 1].lng}`;
-    
-    let waypoints = '';
-    if (orderedPlaces.length > 2) {
-      waypoints = orderedPlaces.slice(1, -1).map(p => `${p.lat},${p.lng}`).join('|');
-    }
-
-    const url = `https://maps.googleapis.com/maps/api/directions/json`;
-    const params = {
-      origin,
-      destination,
-      key: config.googleDirectionsApiKey,
-      mode: 'driving',
-      language: 'id'
-    };
-    if (waypoints) {
-      params.waypoints = waypoints;
-    }
-
-    const response = await axios.get(url, { params, timeout: 8000 });
-
-    if (response.data.status !== 'OK' || !response.data.routes || response.data.routes.length === 0) {
-      console.warn(`[DirectionsService] Directions API status: ${response.data.status}, using heuristic`);
-      return calculateHeuristicLegs();
-    }
-
-    const route = response.data.routes[0];
-    const travelLegs = [];
-    let totalMinutes = 0;
-
-    if (route.legs) {
-      route.legs.forEach((leg, index) => {
-        const from = orderedPlaces[index];
-        const to = orderedPlaces[index + 1];
-        const durationMin = Math.round((leg.duration?.value || 600) / 60);
-        totalMinutes += durationMin;
-
-        travelLegs.push({
-          fromPlaceId: from.placeId,
-          toPlaceId: to.placeId,
-          fromName: from.name,
-          toName: to.name,
-          distanceKm: parseFloat(((leg.distance?.value || 2000) / 1000).toFixed(1)),
-          durationMinutes: durationMin,
-          durationText: leg.duration?.text || `${durationMin} menit`
-        });
-      });
-    }
-
-    return {
-      travelLegs,
-      totalEstimatedTravelMinutes: totalMinutes,
-      polylinePoints: generateMockRoutePolyline(orderedPlaces.map(p => ({ lat: p.lat, lng: p.lng }))),
-      overviewPolyline: route.overview_polyline?.points
-    };
+    const response = await httpClient.get(
+      `${normalizedBaseUrl}/route/v1/driving/${coordinatePath}`,
+      {
+        params: {
+          overview: 'full',
+          geometries: 'geojson',
+          steps: false,
+          alternatives: false,
+        },
+        timeout: 8000,
+      },
+    );
+    const route = getOsrmRoute(response, orderedPlaces);
+    cacheRoute(cacheKey, route, now());
+    return copyRoute(route);
   } catch (error) {
-    console.error('[DirectionsService] Error calling Google Directions API:', error.message);
-    return calculateHeuristicLegs();
+    console.error('[DirectionsService] OSRM route failed; using estimate:', error.message);
+    return getEstimatedRoute(orderedPlaces);
   }
 }

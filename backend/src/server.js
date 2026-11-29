@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import { config, isGeminiAvailable, isDirectionsAvailable } from './config/env.js';
+import { config, isGeminiAvailable } from './config/env.js';
 import apiRouter from './routes/api.js';
 
 const app = express();
@@ -55,8 +55,8 @@ app.get('/', (req, res) => {
           <span class="badge badge-green">
             Place Search: Photon (OpenStreetMap)
           </span>
-          <span class="badge ${isDirectionsAvailable() ? 'badge-green' : 'badge-yellow'}">
-            Directions API: ${isDirectionsAvailable() ? 'Aktif (Live API)' : 'Haversine Estimator'}
+          <span class="badge ${config.mockMode === 'always' ? 'badge-yellow' : 'badge-green'}">
+            Routing: ${config.mockMode === 'always' ? 'Haversine Estimate (Mock Mode)' : 'OSRM'}
           </span>
         </div>
         <h3>Tersedia Endpoints:</h3>

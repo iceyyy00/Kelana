@@ -14,6 +14,40 @@ import 'package:kelana_app/models/place.dart';
 import 'package:kelana_app/providers/trip_creation_provider.dart';
 
 void main() {
+  test('Itinerary persists the route source and handles legacy routes', () {
+    final itinerary = Itinerary.fromJson({
+      'id': 'route-status',
+      'title': 'OSRM route',
+      'summary': '',
+      'createdAt': '2026-10-05T09:00:00.000Z',
+      'location': 'Semarang',
+      'places': [],
+      'routeStatus': 'road',
+      'polylinePoints': [
+        {'lat': -6.9, 'lng': 110.4},
+        {'lat': -6.91, 'lng': 110.41},
+      ],
+    });
+
+    expect(itinerary.routeStatus, 'road');
+    expect(itinerary.toJson()['routeStatus'], 'road');
+
+    final legacyItinerary = Itinerary.fromJson({
+      'id': 'legacy-route',
+      'title': 'Legacy route',
+      'summary': '',
+      'createdAt': '2026-10-05T09:00:00.000Z',
+      'location': 'Semarang',
+      'places': [],
+      'polylinePoints': [
+        {'lat': -6.9, 'lng': 110.4},
+        {'lat': -6.91, 'lng': 110.41},
+      ],
+    });
+
+    expect(legacyItinerary.routeStatus, 'estimated');
+  });
+
   test('opening a saved itinerary restores active trip state', () {
     final itinerary = Itinerary(
       id: 'saved-1',

@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { parseUserIntent } from '../services/geminiService.js';
 import { buildManualItinerary } from '../services/manualItineraryService.js';
 import { searchPlaces } from '../services/placesService.js';
-import { config, isGeminiAvailable, isDirectionsAvailable } from '../config/env.js';
+import { config, isGeminiAvailable } from '../config/env.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import {
   deleteItinerary,
@@ -27,7 +27,8 @@ router.get('/health', (req, res) => {
     apiStatus: {
       geminiConfigured: isGeminiAvailable(),
       placeSearchProvider: 'Photon',
-      directionsConfigured: isDirectionsAvailable()
+      routingProvider: config.mockMode === 'always' ? 'heuristic' : 'OSRM',
+      routingConfigured: config.mockMode !== 'always' && Boolean(config.osrmBaseUrl),
     },
     timestamp: new Date().toISOString()
   });
@@ -166,6 +167,7 @@ router.post('/build-itinerary', requireAuth, async (req, res) => {
       totalEstimatedTravelMinutes: manualItinerary.totalEstimatedTravelMinutes,
       travelLegs: manualItinerary.travelLegs,
       polylinePoints: manualItinerary.polylinePoints,
+      routeStatus: manualItinerary.routeStatus,
       places: manualItinerary.places,
       createdAt: new Date().toISOString(),
       status: 'draft'

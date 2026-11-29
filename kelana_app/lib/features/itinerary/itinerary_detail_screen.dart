@@ -427,6 +427,7 @@ class _ItineraryDetailScreenState extends ConsumerState<ItineraryDetailScreen> {
               child: MapViewWidget(
                 places: itinerary.places,
                 polylinePoints: itinerary.polylinePoints,
+                routeStatus: itinerary.routeStatus,
               ),
             ),
 

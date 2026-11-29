@@ -24,8 +24,9 @@ dependencies:
   dio: ^5.4.0
   
   # Interactive Maps & Location
-  google_maps_flutter: ^2.6.0
-  
+  flutter_map: ^6.2.1
+  latlong2: ^0.9.1
+
   # Local Storage & Preferences
   shared_preferences: ^2.2.2
   
