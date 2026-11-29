@@ -18,7 +18,7 @@ class KelanaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Kelana - AI Itinerary Planner',
+      title: 'Kelana',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: appRouter,
