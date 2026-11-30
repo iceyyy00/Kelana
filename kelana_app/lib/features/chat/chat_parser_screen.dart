@@ -308,12 +308,12 @@ class _ChatParserScreenState extends ConsumerState<ChatParserScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            const Row(
                               children: [
-                                const Icon(Icons.check_circle_outline,
+                                Icon(Icons.check_circle_outline,
                                     color: AppColors.primary),
-                                const SizedBox(width: 8),
-                                const Text(
+                                SizedBox(width: 8),
+                                Text(
                                   'Konfirmasi Rencana Perjalanan',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
