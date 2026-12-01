@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../core/constants/app_colors.dart';
+import '../core/navigation/kelana_transitions.dart';
 
 class KelanaHeader extends StatelessWidget {
   final String title;
@@ -66,7 +67,10 @@ class KelanaHeader extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Profil',
-            onPressed: () => context.go('/profile'),
+            onPressed: () {
+              if (!KelanaNavigationGuard.canNavigate(context)) return;
+              context.go('/profile');
+            },
             icon: const Icon(Icons.person_outline_rounded, size: 21),
             style: IconButton.styleFrom(
               backgroundColor: AppColors.htmlPrimary,
@@ -115,7 +119,11 @@ class KelanaBottomNavigation extends StatelessWidget {
                   : AppColors.htmlTextTertiary;
               return Expanded(
                 child: InkWell(
-                  onTap: () => context.go(item.$1),
+                  onTap: () {
+                    if (active) return;
+                    if (!KelanaNavigationGuard.canNavigate(context)) return;
+                    context.go(item.$1);
+                  },
                   child: SizedBox(
                     height: 58,
                     child: Center(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/navigation/kelana_transitions.dart';
 import '../../providers/saved_itineraries_provider.dart';
 import '../../providers/trip_creation_provider.dart';
 import '../../widgets/kelana_navigation.dart';
@@ -31,6 +32,7 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
   }
 
   void _openItinerary(dynamic itinerary) {
+    if (!KelanaNavigationGuard.canNavigate(context)) return;
     ref.read(tripCreationProvider.notifier).loadItinerary(itinerary);
     context.push('/itinerary');
   }
@@ -57,6 +59,7 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
             const KelanaHeader(title: 'Trips'),
             Expanded(
               child: ListView(
+                key: const PageStorageKey<String>('tab_trips_scroll'),
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
                 children: [
                   const Text(

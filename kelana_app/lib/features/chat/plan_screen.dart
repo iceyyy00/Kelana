@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/navigation/kelana_transitions.dart';
 import '../../models/parsed_intent.dart';
 import '../../providers/trip_creation_provider.dart';
 import '../../widgets/kelana_navigation.dart';
@@ -87,6 +88,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   }
 
   Future<void> _showRecommendations() async {
+    if (!KelanaNavigationGuard.canNavigate(context)) return;
     final success =
         await ref.read(tripCreationProvider.notifier).fetchPlacesForIntent();
     if (success && mounted) context.push('/recommendations');
@@ -158,6 +160,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             ),
             Expanded(
               child: ListView(
+                key: const PageStorageKey<String>('tab_plan_scroll'),
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
                 children: [
                   if (state.rawQuery.isNotEmpty) ...[

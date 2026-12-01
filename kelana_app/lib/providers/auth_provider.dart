@@ -2,6 +2,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/user_profile.dart';
 
+String? _normalizeError(String? raw) {
+  final trimmed = raw?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
+
 class AuthState {
   final bool isAuthenticated;
   final bool isLoading;
@@ -20,13 +25,14 @@ class AuthState {
     bool? isLoading,
     UserProfile? user,
     bool clearUser = false,
+    bool clearError = false,
     String? errorMessage,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       isLoading: isLoading ?? this.isLoading,
       user: clearUser ? null : user ?? this.user,
-      errorMessage: errorMessage,
+      errorMessage: clearError ? null : _normalizeError(errorMessage),
     );
   }
 }
@@ -61,6 +67,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<bool> login(String email, String password) async {
+    clearError();
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
@@ -95,6 +102,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<bool> register(String name, String email, String password) async {
+    clearError();
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
@@ -167,6 +175,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> logout() async {
     await _auth.signOut();
     state = AuthState(isAuthenticated: false);
+  }
+
+  void clearError() {
+    if (state.errorMessage != null) {
+      state = state.copyWith(clearError: true);
+    }
+  }
+
+  void setError(String message) {
+    state = state.copyWith(errorMessage: message);
   }
 }
 

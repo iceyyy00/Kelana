@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
+import '../navigation/kelana_transitions.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/auth/login_screen.dart';
+import '../../features/auth/get_started_screen.dart';
 import '../../features/auth/register_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/chat/plan_screen.dart';
@@ -15,43 +17,85 @@ final appRouter = GoRouter(
   routes: [
     GoRoute(
       path: '/',
-      builder: (context, state) => const SplashScreen(),
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const SplashScreen(),
+      ),
     ),
     GoRoute(
       path: '/login',
-      builder: (context, state) => const LoginScreen(),
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const LoginScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/get-started',
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const GetStartedScreen(),
+      ),
     ),
     GoRoute(
       path: '/register',
-      builder: (context, state) => const RegisterScreen(),
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const RegisterScreen(),
+      ),
     ),
     GoRoute(
       path: '/home',
-      builder: (context, state) => const HomeScreen(),
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const HomeScreen(),
+        tab: true,
+      ),
     ),
     GoRoute(
       path: '/chat',
-      builder: (context, state) => const PlanScreen(),
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const PlanScreen(),
+        tab: true,
+      ),
     ),
     GoRoute(
       path: '/recommendations',
-      builder: (context, state) => const RecommendationsScreen(),
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const RecommendationsScreen(),
+      ),
     ),
     GoRoute(
       path: '/itinerary',
-      builder: (context, state) => const ItineraryDetailScreen(),
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const ItineraryDetailScreen(),
+      ),
     ),
     GoRoute(
       path: '/saved',
-      builder: (context, state) => const SavedItinerariesScreen(),
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const SavedItinerariesScreen(),
+        tab: true,
+      ),
     ),
     GoRoute(
       path: '/trips',
-      builder: (context, state) => const TripsScreen(),
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const TripsScreen(),
+        tab: true,
+      ),
     ),
     GoRoute(
       path: '/profile',
-      builder: (context, state) => const ProfileScreen(),
+      pageBuilder: (context, state) => kelanaPage(
+        key: state.pageKey,
+        child: const ProfileScreen(),
+        tab: true,
+      ),
     ),
   ],
 );

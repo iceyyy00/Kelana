@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/navigation/kelana_transitions.dart';
 import '../../providers/saved_itineraries_provider.dart';
 import '../../providers/trip_creation_provider.dart';
 import '../../widgets/kelana_navigation.dart';
@@ -197,6 +198,8 @@ class _SavedItinerariesScreenState
                               ),
                             )
                           : ListView.builder(
+                              key: const PageStorageKey<String>(
+                                  'tab_saved_scroll'),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 16, vertical: 12),
                               itemCount: savedList.length,
@@ -349,6 +352,10 @@ class _SavedItinerariesScreenState
                                                 const SizedBox(width: 4),
                                                 ElevatedButton(
                                                   onPressed: () {
+                                                    if (!KelanaNavigationGuard
+                                                        .canNavigate(context)) {
+                                                      return;
+                                                    }
                                                     ref
                                                         .read(
                                                             tripCreationProvider

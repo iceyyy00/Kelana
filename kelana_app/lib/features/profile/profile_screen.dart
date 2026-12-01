@@ -87,6 +87,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       ),
       body: SingleChildScrollView(
+        key: const PageStorageKey<String>('tab_profile_scroll'),
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

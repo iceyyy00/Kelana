@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/navigation/kelana_transitions.dart';
 import '../../models/itinerary.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/saved_itineraries_provider.dart';
@@ -19,12 +20,88 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
+class _TypingGreeting extends StatefulWidget {
+  const _TypingGreeting({super.key, required this.text});
+
+  final String text;
+
+  @override
+  State<_TypingGreeting> createState() => _TypingGreetingState();
+}
+
+class _TypingGreetingState extends State<_TypingGreeting> {
+  Timer? _typingTimer;
+  String _visibleText = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _startTyping();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TypingGreeting oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _startTyping();
+    }
+  }
+
+  void _startTyping() {
+    _typingTimer?.cancel();
+    _visibleText = '';
+
+    var characterIndex = 0;
+    _typingTimer = Timer.periodic(const Duration(milliseconds: 42), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (characterIndex >= widget.text.length) {
+        timer.cancel();
+        return;
+      }
+
+      setState(() {
+        characterIndex++;
+        _visibleText = widget.text.substring(0, characterIndex);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _typingTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      _visibleText,
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 34,
+        height: 1.12,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -1.2,
+        color: AppColors.htmlPrimaryContainer,
+      ),
+    );
+  }
+}
+
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final TextEditingController _promptController = TextEditingController();
   final FocusNode _promptFocusNode = FocusNode();
   final Random _greetingRandom = Random();
   Timer? _greetingTimer;
+  Timer? _subGreetingTimer;
   int _greetingIndex = 1;
+  int _subGreetingIndex = 1;
   bool _promptFocused = false;
 
   static const List<String> _promptSuggestions = [
@@ -38,6 +115,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _promptFocusNode.addListener(_handlePromptFocus);
     _scheduleGreetingChange();
+    _scheduleSubGreetingChange();
   }
 
   void _scheduleGreetingChange() {
@@ -47,9 +125,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _greetingTimer = Timer(delay, () {
       if (!mounted) return;
 
-      final nextIndex = (_greetingIndex + 1 + _greetingRandom.nextInt(3)) % 4;
+      final nextIndex = (_greetingIndex + 1 + _greetingRandom.nextInt(3)) % 5;
       setState(() => _greetingIndex = nextIndex);
       _scheduleGreetingChange();
+    });
+  }
+
+  void _scheduleSubGreetingChange() {
+    final delay = Duration(
+      milliseconds: 4200 + _greetingRandom.nextInt(3201),
+    );
+    _subGreetingTimer = Timer(delay, () {
+      if (!mounted) return;
+
+      final nextIndex =
+          (_subGreetingIndex + 1 + _greetingRandom.nextInt(3)) % 5;
+      setState(() => _subGreetingIndex = nextIndex);
+      _scheduleSubGreetingChange();
     });
   }
 
@@ -62,6 +154,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void dispose() {
     _greetingTimer?.cancel();
+    _subGreetingTimer?.cancel();
     _promptFocusNode.removeListener(_handlePromptFocus);
     _promptController.dispose();
     _promptFocusNode.dispose();
@@ -71,6 +164,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _submitPrompt(String query) {
     final prompt = query.trim();
     if (prompt.isEmpty || ref.read(tripCreationProvider).isLoading) return;
+    if (!KelanaNavigationGuard.canNavigate(context)) return;
 
     ref.read(tripCreationProvider.notifier).submitPrompt(prompt);
     context.push('/chat');
@@ -130,6 +224,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 constraints.maxHeight < 680 ? 680.0 : constraints.maxHeight;
 
             return SingleChildScrollView(
+              key: const PageStorageKey<String>('tab_home_scroll'),
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 108),
               child: SizedBox(
                 height: contentHeight,
@@ -164,7 +259,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: Tooltip(
           message: 'Profil',
           child: InkWell(
-            onTap: () => context.push('/profile'),
+            onTap: () {
+              if (!KelanaNavigationGuard.canNavigate(context)) return;
+              context.push('/profile');
+            },
             borderRadius: BorderRadius.circular(24),
             child: Container(
               width: 40,
@@ -217,60 +315,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget _buildGreetingAndPrompt(String displayName, bool isLoading) {
     final greetings = [
-      ('halo, $displayName!', 'siap berkelana hari ini?'),
-      ('selamat pagi, $displayName!', 'mau liburan ke mana weekend ini?'),
-      ('halo, petualang!', 'ada rencana jalan-jalan santai?'),
-      ('mau rehat sejenak?', 'temukan tempat tenang di sekitarmu'),
+      'halo, $displayName!',
+      'selamat pagi, $displayName!',
+      'halo, petualang!',
+      'mau rehat sejenak?',
+      'mau berkelana lagi?',
+    ];
+    final subGreetings = [
+      'siap berkelana hari ini?',
+      'mau liburan ke mana weekend ini?',
+      'ada rencana jalan-jalan santai?',
+      'temukan tempat tenang di sekitarmu',
+      'ceritakan tujuan berikutnya',
     ];
     final greeting = greetings[_greetingIndex];
+    final subGreeting = subGreetings[_subGreetingIndex];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
           height: 82,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 620),
-            switchInCurve: Curves.easeOutBack,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              final offset = Tween<Offset>(
-                begin: const Offset(0, 0.14),
-                end: Offset.zero,
-              ).animate(animation);
-              final scale = Tween<double>(
-                begin: 0.98,
-                end: 1,
-              ).animate(animation);
-              return FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(
-                  scale: scale,
-                  child: SlideTransition(position: offset, child: child),
-                ),
-              );
-            },
-            child: Column(
-              key: ValueKey(_greetingIndex),
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  greeting.$1,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 34,
-                    height: 1.12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1.2,
-                    color: AppColors.htmlPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  greeting.$2,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _TypingGreeting(
+                key: ValueKey('greeting-$_greetingIndex'),
+                text: greeting,
+              ),
+              const SizedBox(height: 8),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 520),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: Text(
+                  subGreeting,
+                  key: ValueKey('sub-greeting-$_subGreetingIndex'),
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -281,8 +361,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     color: AppColors.htmlTextSecondary,
                   ),
                 ),
-              ],
-            ),
+                transitionBuilder: (child, animation) =>
+                    FadeTransition(opacity: animation, child: child),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 32),
@@ -344,8 +426,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 disabledBorder: InputBorder.none,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 0, vertical: 10),
+                contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 10),
               ),
             ),
           ),
@@ -504,7 +585,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
               InkWell(
-                onTap: () => context.push('/trips'),
+                onTap: () {
+                  if (!KelanaNavigationGuard.canNavigate(context)) return;
+                  context.push('/trips');
+                },
                 borderRadius: BorderRadius.circular(8),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(vertical: 4),
@@ -539,6 +623,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           label: 'Buka perjalanan terbaru: $title',
           child: InkWell(
             onTap: () {
+              if (!KelanaNavigationGuard.canNavigate(context)) return;
               ref.read(tripCreationProvider.notifier).loadItinerary(itinerary);
               context.push('/itinerary');
             },
