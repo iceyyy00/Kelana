@@ -57,10 +57,27 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Destinasi di ${intent?.location ?? "Kota"}'),
+        toolbarHeight: 56,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: AppColors.htmlSurface,
+        surfaceTintColor: Colors.transparent,
+        titleSpacing: 0,
+        title: Text(
+          'Destinasi di ${intent?.location ?? "Kota"}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
+          iconSize: 22,
+          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
         ),
       ),
       body: tripState.isLoading

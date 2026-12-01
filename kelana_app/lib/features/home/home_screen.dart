@@ -52,7 +52,7 @@ class _TypingGreetingState extends State<_TypingGreeting> {
     _visibleText = '';
 
     var characterIndex = 0;
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 42), (timer) {
+    _typingTimer = Timer.periodic(const Duration(milliseconds: 90), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -100,7 +100,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final Random _greetingRandom = Random();
   Timer? _greetingTimer;
   Timer? _subGreetingTimer;
-  int _greetingIndex = 1;
+  int _greetingIndex = 0;
   int _subGreetingIndex = 1;
   bool _promptFocused = false;
 
@@ -120,7 +120,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _scheduleGreetingChange() {
     final delay = Duration(
-      milliseconds: 3200 + _greetingRandom.nextInt(2801),
+      milliseconds: 10000 + _greetingRandom.nextInt(5001),
     );
     _greetingTimer = Timer(delay, () {
       if (!mounted) return;
@@ -133,7 +133,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _scheduleSubGreetingChange() {
     final delay = Duration(
-      milliseconds: 4200 + _greetingRandom.nextInt(3201),
+      milliseconds: 12000 + _greetingRandom.nextInt(6001),
     );
     _subGreetingTimer = Timer(delay, () {
       if (!mounted) return;
@@ -230,7 +230,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 height: contentHeight,
                 child: Column(
                   children: [
-                    _buildProfileShortcut(context),
                     const Spacer(),
                     _buildGreetingAndPrompt(
                       displayName,
@@ -250,76 +249,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _buildProfileShortcut(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: Semantics(
-        button: true,
-        label: 'Profil pengguna',
-        child: Tooltip(
-          message: 'Profil',
-          child: InkWell(
-            onTap: () {
-              if (!KelanaNavigationGuard.canNavigate(context)) return;
-              context.push('/profile');
-            },
-            borderRadius: BorderRadius.circular(24),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFFE8E0D5),
-                ),
-                color: Colors.white,
-              ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned.fill(
-                    child: Container(
-                      margin: const EdgeInsets.all(3),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFAF7F2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.account_circle_outlined,
-                        color: Color(0xFF0F3D47),
-                        size: 23,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 1,
-                    bottom: 1,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: AppColors.success,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildGreetingAndPrompt(String displayName, bool isLoading) {
+    final hour = DateTime.now().hour;
+    final timeGreeting = switch (hour) {
+      >= 4 && < 11 => 'selamat pagi',
+      >= 11 && < 15 => 'selamat siang',
+      >= 15 && < 18 => 'selamat sore',
+      _ => 'selamat malam',
+    };
     final greetings = [
-      'halo, $displayName!',
-      'selamat pagi, $displayName!',
-      'halo, petualang!',
-      'mau rehat sejenak?',
-      'mau berkelana lagi?',
+      '$timeGreeting, $displayName!',
+      'Halo, $displayName!',
+      'Halo, petualang!',
+      'Mau rehat sejenak?',
+      'Mau berkelana lagi?',
     ];
     final subGreetings = [
       'siap berkelana hari ini?',
@@ -345,7 +288,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               const SizedBox(height: 8),
               AnimatedSwitcher(
-                duration: const Duration(milliseconds: 520),
+                duration: const Duration(milliseconds: 800),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 child: Text(

@@ -117,7 +117,7 @@ class _SavedItinerariesScreenState
                       const Expanded(
                           child: Text('Tersimpan',
                               style: TextStyle(
-                                  fontSize: 27,
+                                  fontSize: 28,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.htmlPrimary))),
                       Text('${savedList.length} item',
@@ -133,9 +133,12 @@ class _SavedItinerariesScreenState
                     ],
                   ),
                   const Text(
-                      'Daftar destinasi dan rencana yang ingin Anda kunjungi.',
-                      style: TextStyle(
-                          fontSize: 13, color: AppColors.htmlTextSecondary)),
+                    'Daftar destinasi dan rencana yang ingin Anda kunjungi.',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13, color: AppColors.htmlTextSecondary),
+                  ),
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(4),

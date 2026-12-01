@@ -16,9 +16,27 @@ class PlanScreen extends ConsumerStatefulWidget {
 
 class _PlanScreenState extends ConsumerState<PlanScreen> {
   final _messageController = TextEditingController();
+  final _scrollController = ScrollController();
+  final _showScrollBorder = ValueNotifier<bool>(false);
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_handleScroll);
+  }
+
+  void _handleScroll() {
+    final shouldShowBorder = _scrollController.offset > 0;
+    if (_showScrollBorder.value != shouldShowBorder) {
+      _showScrollBorder.value = shouldShowBorder;
+    }
+  }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_handleScroll);
+    _scrollController.dispose();
+    _showScrollBorder.dispose();
     _messageController.dispose();
     super.dispose();
   }
@@ -109,57 +127,91 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         child: Column(
           children: [
             const KelanaHeader(title: 'Plan'),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-              decoration: BoxDecoration(
-                  color: AppColors.htmlSurface,
-                  border: Border(
-                      bottom: BorderSide(
-                          color: AppColors.htmlBorder.withValues(alpha: 0.6)))),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 5,
-                      children: [
-                        const Icon(Icons.circle,
-                            size: 8, color: AppColors.htmlSecondary),
-                        const Text('Draf Aktif',
-                            style: TextStyle(
+            ValueListenableBuilder<bool>(
+              valueListenable: _showScrollBorder,
+              builder: (context, showBorder, _) {
+                return Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: AppColors.htmlSurface,
+                    border: showBorder
+                        ? Border(
+                            bottom: BorderSide(
+                              color: AppColors.htmlBorder.withValues(
+                                alpha: 0.6,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.circle,
+                                size: 8, color: AppColors.htmlSecondary),
+                            const SizedBox(width: 5),
+                            const Text(
+                              'Draf Aktif',
+                              maxLines: 1,
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.htmlPrimaryContainer)),
-                        const Text('·',
-                            style:
-                                TextStyle(color: AppColors.htmlTextTertiary)),
-                        Text(intent?.location ?? 'Rencana baru',
-                            style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.htmlPrimaryContainer)),
-                      ],
-                    ),
+                                color: AppColors.htmlPrimaryContainer,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            const Text(
+                              '·',
+                              style:
+                                  TextStyle(color: AppColors.htmlTextTertiary),
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                intent?.location ?? 'Rencana baru',
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.htmlPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton.icon(
+                        onPressed: () =>
+                            ref.read(tripCreationProvider.notifier).reset(),
+                        icon: const Icon(Icons.add, size: 15),
+                        label: const Text('Rencana Baru'),
+                        style: TextButton.styleFrom(
+                          elevation: 0,
+                          foregroundColor: AppColors.htmlPrimaryContainer,
+                          backgroundColor: Colors.transparent,
+                          textStyle: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 6),
+                        ),
+                      ),
+                    ],
                   ),
-                  TextButton.icon(
-                    onPressed: () =>
-                        ref.read(tripCreationProvider.notifier).reset(),
-                    icon: const Icon(Icons.add, size: 15),
-                    label: const Text('Rencana Baru'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.htmlPrimaryContainer,
-                      backgroundColor: AppColors.htmlSurfaceContainer,
-                      textStyle: const TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w600),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
             Expanded(
               child: ListView(
+                controller: _scrollController,
                 key: const PageStorageKey<String>('tab_plan_scroll'),
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
                 children: [

@@ -11,8 +11,8 @@ class KelanaHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
         color: AppColors.htmlSurface,
         border: Border(
@@ -133,7 +133,56 @@ class KelanaBottomNavigation extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(item.$3, size: 21, color: color),
+                            if (item.$1 == '/profile')
+                              SizedBox(
+                                width: 32,
+                                height: 32,
+                                child: Stack(
+                                  children: [
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: AppColors.htmlBorder,
+                                        ),
+                                        color: AppColors.htmlSurface,
+                                      ),
+                                      child: Center(
+                                        child: Container(
+                                          margin: const EdgeInsets.all(3),
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFFAF7F2),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            Icons.account_circle_outlined,
+                                            size: 20,
+                                            color: color,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      right: 1,
+                                      bottom: 1,
+                                      child: Container(
+                                        width: 9,
+                                        height: 9,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.success,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white,
+                                            width: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              Icon(item.$3, size: 21, color: color),
                             const SizedBox(height: 2),
                             Text(
                               item.$2,

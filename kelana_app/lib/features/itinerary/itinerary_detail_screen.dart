@@ -123,7 +123,13 @@ class _ItineraryDetailScreenState extends ConsumerState<ItineraryDetailScreen> {
 
     if (itinerary == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Itinerary Detail')),
+        appBar: AppBar(
+          toolbarHeight: 56,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          surfaceTintColor: Colors.transparent,
+          title: const Text(''),
+        ),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -151,16 +157,25 @@ class _ItineraryDetailScreenState extends ConsumerState<ItineraryDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Rencana Perjalanan'),
+        toolbarHeight: 56,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        title: const Text(''),
+        titleSpacing: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
+          iconSize: 22,
+          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
         ),
         actions: [
           IconButton(
             icon: const Icon(Icons.share_outlined),
             tooltip: 'Bagikan',
             onPressed: () => _showShareDialog(shareCode),
+            iconSize: 22,
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
           ),
           IconButton(
             icon: Icon(
@@ -169,6 +184,8 @@ class _ItineraryDetailScreenState extends ConsumerState<ItineraryDetailScreen> {
             ),
             tooltip: 'Simpan',
             onPressed: _handleSaveItinerary,
+            iconSize: 22,
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
           ),
         ],
       ),

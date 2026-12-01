@@ -65,7 +65,7 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
                   const Text(
                     'Perjalanan Anda',
                     style: TextStyle(
-                        fontSize: 27,
+                        fontSize: 28,
                         height: 1.15,
                         fontWeight: FontWeight.w700,
                         color: AppColors.htmlPrimary),
@@ -73,6 +73,8 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
                   const SizedBox(height: 6),
                   const Text(
                     'Daftar seluruh rencana perjalanan yang telah disusun.',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontSize: 14,
                         height: 1.45,
