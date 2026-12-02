@@ -216,6 +216,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
+      extendBody: true,
       body: SafeArea(
         bottom: false,
         child: LayoutBuilder(
@@ -225,7 +226,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
             return SingleChildScrollView(
               key: const PageStorageKey<String>('tab_home_scroll'),
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 108),
+              padding: EdgeInsets.fromLTRB(
+                24,
+                20,
+                24,
+                kelanaFloatingNavBarClearance(context),
+              ),
               child: SizedBox(
                 height: contentHeight,
                 child: Column(

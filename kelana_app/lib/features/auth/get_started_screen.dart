@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import 'widgets/auth_sheet_scaffold.dart';
@@ -21,8 +22,8 @@ class GetStartedScreen extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Image.asset(
-                'assets/icons/logoonly2.png',
+              SvgPicture.asset(
+                'assets/icons/logo.svg',
                 width: 34,
                 height: 34,
                 fit: BoxFit.contain,

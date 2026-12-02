@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/auth_provider.dart';
@@ -62,12 +63,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Image.asset(
-                  'assets/icons/logoonly2.png',
+                SvgPicture.asset(
+                  'assets/icons/logo.svg',
                   width: 58,
                   height: 58,
                   fit: BoxFit.contain,
-                  color: Colors.white,
                   errorBuilder: (_, __, ___) => const Text(
                     'K',
                     style: TextStyle(

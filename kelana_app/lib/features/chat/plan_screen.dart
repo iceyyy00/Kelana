@@ -124,6 +124,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.htmlBackground,
+      extendBody: true,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -503,10 +504,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 ],
               ),
             ),
-            const KelanaBottomNavigation(currentPath: '/chat'),
+            SizedBox(
+              height: kelanaFloatingNavBarClearance(context),
+            ),
           ],
         ),
       ),
+      bottomNavigationBar: const KelanaBottomNavigation(currentPath: '/chat'),
     );
   }
 

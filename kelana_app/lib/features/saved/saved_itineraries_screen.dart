@@ -102,6 +102,7 @@ class _SavedItinerariesScreenState
 
     return Scaffold(
       backgroundColor: AppColors.htmlBackground,
+      extendBody: true,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -202,8 +203,12 @@ class _SavedItinerariesScreenState
                           : ListView.builder(
                               key: const PageStorageKey<String>(
                                   'tab_saved_scroll'),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 12),
+                              padding: EdgeInsets.fromLTRB(
+                                16,
+                                12,
+                                16,
+                                kelanaFloatingNavBarClearance(context),
+                              ),
                               itemCount: savedList.length,
                               itemBuilder: (context, index) {
                                 final itin = savedList[index];
@@ -389,10 +394,10 @@ class _SavedItinerariesScreenState
                               },
                             ),
             ),
-            const KelanaBottomNavigation(currentPath: '/saved'),
           ],
         ),
       ),
+      bottomNavigationBar: const KelanaBottomNavigation(currentPath: '/saved'),
     );
   }
 
@@ -445,7 +450,12 @@ class _SavedItinerariesScreenState
     final currency =
         NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        8,
+        20,
+        kelanaFloatingNavBarClearance(context),
+      ),
       children: [
         Container(
           padding: const EdgeInsets.all(15),

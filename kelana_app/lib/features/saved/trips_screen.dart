@@ -52,6 +52,7 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.htmlBackground,
+      extendBody: true,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -59,7 +60,12 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
             Expanded(
               child: ListView(
                 key: const PageStorageKey<String>('tab_trips_scroll'),
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  kelanaFloatingNavBarClearance(context),
+                ),
                 children: [
                   const Text(
                     'Perjalanan Anda',
@@ -317,10 +323,10 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
                 ],
               ),
             ),
-            const KelanaBottomNavigation(currentPath: '/trips'),
           ],
         ),
       ),
+      bottomNavigationBar: const KelanaBottomNavigation(currentPath: '/trips'),
     );
   }
 
