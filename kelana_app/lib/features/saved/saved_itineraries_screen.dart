@@ -106,9 +106,8 @@ class _SavedItinerariesScreenState
         bottom: false,
         child: Column(
           children: [
-            const KelanaHeader(title: 'Saved'),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

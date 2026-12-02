@@ -56,11 +56,10 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
         bottom: false,
         child: Column(
           children: [
-            const KelanaHeader(title: 'Trips'),
             Expanded(
               child: ListView(
                 key: const PageStorageKey<String>('tab_trips_scroll'),
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
                 children: [
                   const Text(
                     'Perjalanan Anda',

@@ -128,7 +128,22 @@ class _ItineraryDetailScreenState extends ConsumerState<ItineraryDetailScreen> {
           elevation: 0,
           scrolledUnderElevation: 0,
           surfaceTintColor: Colors.transparent,
-          title: const Text(''),
+          title: const Text(
+            'Detail Itinerary',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.pop(),
+            iconSize: 22,
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          ),
         ),
         body: Center(
           child: Column(
@@ -161,7 +176,16 @@ class _ItineraryDetailScreenState extends ConsumerState<ItineraryDetailScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        title: const Text(''),
+        title: const Text(
+          'Detail Itinerary',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
         titleSpacing: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
