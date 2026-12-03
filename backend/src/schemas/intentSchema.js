@@ -58,7 +58,7 @@ export const geminiIntentResponseSchema = {
       description: "Balasan percakapan alami dan bervariasi dari asisten untuk pesan terbaru pengguna."
     }
   },
-  required: ["location", "categories", "dateTime", "chat_response"]
+  required: ["chat_response"]
 };
 
 /**

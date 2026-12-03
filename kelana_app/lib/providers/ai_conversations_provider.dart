@@ -1,6 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/network/api_client.dart';
 import '../models/parsed_intent.dart';
+import 'api_client_provider.dart';
 import 'auth_provider.dart';
 
 class AiConversation {
@@ -8,26 +11,24 @@ class AiConversation {
   final String title;
   final String lastMessage;
   final DateTime updatedAt;
+  final String status;
 
   const AiConversation({
     required this.id,
     required this.title,
     required this.lastMessage,
     required this.updatedAt,
+    this.status = 'active',
   });
 
-  factory AiConversation.fromDocument(
-    QueryDocumentSnapshot<Map<String, dynamic>> document,
-  ) {
-    final data = document.data();
-    final updatedAt = data['updatedAt'];
+  factory AiConversation.fromJson(Map<String, dynamic> data) {
+    final updatedAt = DateTime.tryParse(data['updatedAt'] as String? ?? '');
     return AiConversation(
-      id: document.id,
+      id: data['id'] as String? ?? '',
       title: data['title'] as String? ?? 'Percakapan baru',
       lastMessage: data['lastMessage'] as String? ?? '',
-      updatedAt: updatedAt is Timestamp
-          ? updatedAt.toDate()
-          : DateTime.fromMillisecondsSinceEpoch(0),
+      updatedAt: updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+      status: data['status'] as String? ?? 'active',
     );
   }
 }
@@ -43,43 +44,46 @@ class AiConversationData {
 }
 
 class AiConversationStore {
-  final FirebaseFirestore _firestore;
+  final ApiClient _apiClient;
 
-  AiConversationStore(this._firestore);
-
-  CollectionReference<Map<String, dynamic>> _conversations(String userId) =>
-      _firestore.collection('users').doc(userId).collection('conversations');
+  AiConversationStore(this._apiClient);
 
   Stream<List<AiConversation>> watchConversations(String userId) {
-    return _conversations(userId)
-        .orderBy('updatedAt', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map(AiConversation.fromDocument)
-            .toList(growable: false));
+    return Stream<List<AiConversation>>.multi((controller) async {
+      var isCancelled = false;
+      controller.onCancel = () => isCancelled = true;
+      while (!isCancelled) {
+        try {
+          final response = await _apiClient.listChatSessions();
+          final data = response['data'] as List<dynamic>;
+          controller.add(data
+              .map((item) => AiConversation.fromJson(
+                  Map<String, dynamic>.from(item as Map)))
+              .toList(growable: false));
+        } catch (error, stackTrace) {
+          controller.addError(error, stackTrace);
+          return;
+        }
+        await Future<void>.delayed(const Duration(seconds: 15));
+      }
+    });
   }
 
   Future<AiConversationData> loadConversation(
     String userId,
     String conversationId,
   ) async {
-    final conversation = await _conversations(userId).doc(conversationId).get();
-    if (!conversation.exists) {
-      throw StateError('Percakapan tidak ditemukan.');
-    }
-
-    final messages = await conversation.reference
-        .collection('messages')
-        .orderBy('createdAt')
-        .get();
-    final history = messages.docs.map((message) {
-      final data = message.data();
+    final response = await _apiClient.getChatSession(conversationId);
+    final session = Map<String, dynamic>.from(response['session'] as Map);
+    final messages = response['messages'] as List<dynamic>;
+    final history = messages.map((message) {
+      final data = Map<String, dynamic>.from(message as Map);
       return <String, String>{
         'role': data['role'] as String? ?? 'model',
         'text': data['text'] as String? ?? '',
       };
     }).toList(growable: false);
-    final intentData = conversation.data()?['parsedIntent'];
+    final intentData = session['lastIntent'];
 
     return AiConversationData(
       messages: history,
@@ -96,26 +100,23 @@ class AiConversationStore {
     required String text,
     String? title,
     ParsedIntent? parsedIntent,
+    String? messageId,
+    int? sequence,
   }) async {
-    final conversation = _conversations(userId).doc(conversationId);
-    final message = conversation.collection('messages').doc();
-    final metadata = <String, dynamic>{
-      'lastMessage': text,
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-    if (title != null) metadata['title'] = title;
-    if (parsedIntent != null) {
-      metadata['parsedIntent'] = parsedIntent.toJson();
-    }
-
-    final batch = _firestore.batch()
-      ..set(conversation, metadata, SetOptions(merge: true))
-      ..set(message, {
-        'role': role,
-        'text': text,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    await batch.commit();
+    await _apiClient.createChatSession(
+      id: conversationId,
+      title: title ?? 'Percakapan baru',
+    );
+    await _apiClient.appendChatMessage(
+      sessionId: conversationId,
+      messageId: messageId ??
+          '${conversationId}_${sequence ?? DateTime.now().millisecondsSinceEpoch}_$role',
+      role: role,
+      text: text,
+      sequence: sequence ?? DateTime.now().millisecondsSinceEpoch,
+      title: title,
+      parsedIntent: parsedIntent?.toJson(),
+    );
   }
 
   Future<void> updateIntent({
@@ -123,14 +124,23 @@ class AiConversationStore {
     required String conversationId,
     required ParsedIntent intent,
   }) {
-    return _conversations(userId)
-        .doc(conversationId)
-        .set({'parsedIntent': intent.toJson()}, SetOptions(merge: true));
+    return _apiClient.updateChatSessionIntent(
+      conversationId,
+      intent.toJson(),
+    );
+  }
+
+  Future<void> setStatus({
+    required String userId,
+    required String conversationId,
+    required String status,
+  }) {
+    return _apiClient.setChatSessionStatus(conversationId, status);
   }
 }
 
 final aiConversationStoreProvider = Provider<AiConversationStore>((ref) {
-  return AiConversationStore(FirebaseFirestore.instance);
+  return AiConversationStore(ref.watch(apiClientProvider));
 });
 
 final aiConversationsProvider =

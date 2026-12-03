@@ -6,11 +6,10 @@ import '../core/network/api_client.dart';
 import '../models/parsed_intent.dart';
 import '../models/place.dart';
 import '../models/itinerary.dart';
+import 'api_client_provider.dart';
 import 'ai_conversations_provider.dart';
 
-final apiClientProvider = Provider<ApiClient>((ref) {
-  return ApiClient();
-});
+export 'api_client_provider.dart' show apiClientProvider;
 
 class TripCreationState {
   final bool isLoading;
@@ -128,6 +127,8 @@ class TripCreationNotifier extends StateNotifier<TripCreationState> {
       text: userMessage,
       title: isNewConversation ? 'Percakapan baru' : null,
       parsedIntent: previousIntent,
+      messageId: '${conversationId}_${history.length}_user',
+      sequence: history.length,
     );
 
     try {
@@ -156,6 +157,9 @@ class TripCreationNotifier extends StateNotifier<TripCreationState> {
             text: response,
             title: _titleForIntent(intent),
             parsedIntent: intent,
+            messageId:
+                '${conversationId}_${state.conversationHistory.length - 1}_model',
+            sequence: state.conversationHistory.length - 1,
           ) ??
           persistenceError;
       if (persistenceError != null) {
@@ -179,6 +183,9 @@ class TripCreationNotifier extends StateNotifier<TripCreationState> {
         conversationId: conversationId,
         role: 'model',
         text: response,
+        messageId:
+            '${conversationId}_${state.conversationHistory.length - 1}_model',
+        sequence: state.conversationHistory.length - 1,
       );
       if (responsePersistenceError != null &&
           responsePersistenceError != persistenceError) {
@@ -207,6 +214,8 @@ class TripCreationNotifier extends StateNotifier<TripCreationState> {
     required String text,
     String? title,
     ParsedIntent? parsedIntent,
+    String? messageId,
+    int? sequence,
   }) async {
     final userId = _currentUserId?.call();
     final store = _conversationStore;
@@ -220,6 +229,8 @@ class TripCreationNotifier extends StateNotifier<TripCreationState> {
         text: text,
         title: title,
         parsedIntent: parsedIntent,
+        messageId: messageId,
+        sequence: sequence,
       );
       return null;
     } catch (e) {

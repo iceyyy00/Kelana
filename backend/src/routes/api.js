@@ -12,8 +12,34 @@ import {
   listItineraries,
   saveItinerary,
 } from '../services/itineraryStore.js';
+import {
+  appendChatMessage,
+  createChatSession,
+  deleteChatSession,
+  getChatSession,
+  listChatMessages,
+  listChatSessions,
+  setChatSessionStatus,
+  updateChatSessionIntent,
+} from '../services/chatSessionStore.js';
 
 const router = express.Router();
+
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
+function validHistory(history) {
+  return Array.isArray(history) &&
+    history.length <= 20 &&
+    history.every((message) =>
+      message &&
+      ['user', 'model'].includes(message.role) &&
+      Array.isArray(message.parts) &&
+      message.parts.length === 1 &&
+      typeof message.parts[0]?.text === 'string' &&
+      message.parts[0].text.length > 0 &&
+      message.parts[0].text.length <= 2000
+    );
+}
 
 /**
  * Health check & environment status
@@ -48,14 +74,7 @@ router.post('/parse-intent', requireAuth, async (req, res) => {
         error: 'Parameter "query" wajib diisi dengan teks permintaan perjalanan.'
       });
     }
-    if (!Array.isArray(history) || history.length > 20 || history.some(message =>
-      !message ||
-      !['user', 'model'].includes(message.role) ||
-      !Array.isArray(message.parts) ||
-      message.parts.length !== 1 ||
-      typeof message.parts[0]?.text !== 'string' ||
-      message.parts[0].text.length > 2000,
-    )) {
+    if (!validHistory(history)) {
       return res.status(400).json({
         success: false,
         error: 'Riwayat percakapan tidak valid.',
@@ -187,7 +206,167 @@ router.post('/build-itinerary', requireAuth, async (req, res) => {
 });
 
 /**
- * 4. CRUD Itineraries (Proxy / Local Store)
+ * 4. Chat sessions
+ */
+router.post('/chat-sessions', requireAuth, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const id = String(body.id || 'chat_' + Date.now() + '_' + randomBytes(6).toString('hex'));
+    if (!ID_PATTERN.test(id)) {
+      return res.status(400).json({ success: false, error: 'ID sesi tidak valid.' });
+    }
+    const title = typeof body.title === 'string'
+      ? Array.from(body.title.trim()).slice(0, 60).join('')
+      : 'Percakapan baru';
+    const data = await createChatSession(req.user.uid, { id, title });
+    return res.status(201).json({ success: true, data });
+  } catch (error) {
+    console.error('[API /chat-sessions] Error creating session:', error);
+    return res.status(500).json({ success: false, error: 'Gagal membuat sesi chat.' });
+  }
+});
+
+router.get('/chat-sessions', requireAuth, async (req, res) => {
+  try {
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : null;
+    if (cursor && !ID_PATTERN.test(cursor)) {
+      return res.status(400).json({ success: false, error: 'Cursor tidak valid.' });
+    }
+    const data = await listChatSessions(req.user.uid, limit, cursor);
+    return res.json({ success: true, ...data });
+  } catch (error) {
+    console.error('[API /chat-sessions] Error listing sessions:', error);
+    return res.status(500).json({ success: false, error: 'Gagal memuat daftar sesi chat.' });
+  }
+});
+
+router.post('/chat-sessions/:id/messages', requireAuth, async (req, res) => {
+  try {
+    if (!ID_PATTERN.test(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'ID sesi tidak valid.' });
+    }
+    const body = req.body || {};
+    if (!['user', 'model'].includes(body.role)) {
+      return res.status(400).json({ success: false, error: 'Peran pesan tidak valid.' });
+    }
+    if (typeof body.text !== 'string' || body.text.length < 1 || body.text.length > 2000) {
+      return res.status(400).json({ success: false, error: 'Isi pesan harus 1-2000 karakter.' });
+    }
+    const messageId = String(body.messageId || body.id || '');
+    if (!ID_PATTERN.test(messageId)) {
+      return res.status(400).json({ success: false, error: 'ID pesan tidak valid.' });
+    }
+    const sequence = Number.isInteger(body.sequence) && body.sequence >= 0
+      ? body.sequence
+      : Date.now();
+    const title = typeof body.title === 'string'
+      ? Array.from(body.title.trim()).slice(0, 60).join('')
+      : null;
+    const data = await appendChatMessage(req.user.uid, req.params.id, {
+      id: messageId,
+      role: body.role,
+      text: body.text,
+      sequence,
+      title,
+      parsedIntent: body.parsedIntent && typeof body.parsedIntent === 'object'
+        ? body.parsedIntent
+        : null,
+    });
+    if (!data) {
+      return res.status(404).json({ success: false, error: 'Sesi chat tidak ditemukan.' });
+    }
+    return res.status(201).json({ success: true, data });
+  } catch (error) {
+    console.error('[API /chat-sessions/:id/messages] Error appending message:', error);
+    return res.status(500).json({ success: false, error: 'Gagal menyimpan pesan chat.' });
+  }
+});
+
+router.get('/chat-sessions/:id', requireAuth, async (req, res) => {
+  try {
+    if (!ID_PATTERN.test(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'ID sesi tidak valid.' });
+    }
+    const session = await getChatSession(req.user.uid, req.params.id);
+    if (!session) {
+      return res.status(404).json({ success: false, error: 'Sesi chat tidak ditemukan.' });
+    }
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 100));
+    const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : null;
+    if (cursor && !ID_PATTERN.test(cursor)) {
+      return res.status(400).json({ success: false, error: 'Cursor tidak valid.' });
+    }
+    const messages = await listChatMessages(req.user.uid, req.params.id, limit, cursor);
+    return res.json({ success: true, data: { session, messages: messages?.data || [], nextCursor: messages?.nextCursor || null } });
+  } catch (error) {
+    console.error('[API /chat-sessions/:id] Error loading session:', error);
+    return res.status(500).json({ success: false, error: 'Gagal memuat sesi chat.' });
+  }
+});
+
+router.put('/chat-sessions/:id/intent', requireAuth, async (req, res) => {
+  try {
+    if (!ID_PATTERN.test(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'ID sesi tidak valid.' });
+    }
+    if (!req.body?.intent || typeof req.body.intent !== 'object' || Array.isArray(req.body.intent)) {
+      return res.status(400).json({ success: false, error: 'Intent sesi tidak valid.' });
+    }
+    const data = await updateChatSessionIntent(
+      req.user.uid,
+      req.params.id,
+      req.body.intent,
+    );
+    if (!data) return res.status(404).json({ success: false, error: 'Sesi chat tidak ditemukan.' });
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error('[API /chat-sessions/:id/intent] Error updating intent:', error);
+    return res.status(500).json({ success: false, error: 'Gagal menyimpan intent sesi chat.' });
+  }
+});
+
+router.post('/chat-sessions/:id/close', requireAuth, async (req, res) => {
+  try {
+    if (!ID_PATTERN.test(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'ID sesi tidak valid.' });
+    }
+    const data = await setChatSessionStatus(req.user.uid, req.params.id, 'closed');
+    if (!data) return res.status(404).json({ success: false, error: 'Sesi chat tidak ditemukan.' });
+    return res.json({ success: true, data });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: 'Gagal menutup sesi chat.' });
+  }
+});
+
+router.post('/chat-sessions/:id/resume', requireAuth, async (req, res) => {
+  try {
+    if (!ID_PATTERN.test(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'ID sesi tidak valid.' });
+    }
+    const data = await setChatSessionStatus(req.user.uid, req.params.id, 'active');
+    if (!data) return res.status(404).json({ success: false, error: 'Sesi chat tidak ditemukan.' });
+    return res.json({ success: true, data });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: 'Gagal melanjutkan sesi chat.' });
+  }
+});
+
+router.delete('/chat-sessions/:id', requireAuth, async (req, res) => {
+  try {
+    if (!ID_PATTERN.test(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'ID sesi tidak valid.' });
+    }
+    const deleted = await deleteChatSession(req.user.uid, req.params.id);
+    return res.json({ success: deleted });
+  } catch (error) {
+    console.error('[API /chat-sessions/:id] Error deleting session:', error);
+    return res.status(500).json({ success: false, error: 'Gagal menghapus sesi chat.' });
+  }
+});
+
+/**
+ * 5. CRUD Itineraries (Proxy / Local Store)
  */
 router.get('/itineraries', requireAuth, async (req, res) => {
   try {
