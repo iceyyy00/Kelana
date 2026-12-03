@@ -1,8 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:uuid/uuid.dart';
 import '../core/network/api_client.dart';
 import '../models/parsed_intent.dart';
 import '../models/place.dart';
 import '../models/itinerary.dart';
+import 'ai_conversations_provider.dart';
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   return ApiClient();
@@ -14,6 +18,7 @@ class TripCreationState {
   final String? errorMessage;
   final String rawQuery;
   final List<Map<String, String>> conversationHistory;
+  final String? activeConversationId;
   final ParsedIntent? parsedIntent;
   final List<Place> recommendedPlaces;
   final List<Place> selectedPlaces;
@@ -25,6 +30,7 @@ class TripCreationState {
     this.errorMessage,
     this.rawQuery = '',
     this.conversationHistory = const [],
+    this.activeConversationId,
     this.parsedIntent,
     this.recommendedPlaces = const [],
     this.selectedPlaces = const [],
@@ -37,6 +43,8 @@ class TripCreationState {
     String? errorMessage,
     String? rawQuery,
     List<Map<String, String>>? conversationHistory,
+    String? activeConversationId,
+    bool clearActiveConversation = false,
     ParsedIntent? parsedIntent,
     bool clearParsedIntent = false,
     List<Place>? recommendedPlaces,
@@ -48,6 +56,10 @@ class TripCreationState {
       loadingMessage: loadingMessage,
       errorMessage: errorMessage,
       rawQuery: rawQuery ?? this.rawQuery,
+      conversationHistory: conversationHistory ?? this.conversationHistory,
+      activeConversationId: clearActiveConversation
+          ? null
+          : activeConversationId ?? this.activeConversationId,
       parsedIntent:
           clearParsedIntent ? null : parsedIntent ?? this.parsedIntent,
       recommendedPlaces: recommendedPlaces ?? this.recommendedPlaces,
@@ -57,88 +69,206 @@ class TripCreationState {
   }
 }
 
+String? _titleForIntent(ParsedIntent intent) {
+  final title = intent.conversationTitle?.trim();
+  if (title != null && title.isNotEmpty) {
+    return _limitTitle(title);
+  }
+
+  final summary = intent.userNotes.trim();
+  if (summary.isNotEmpty) {
+    return _limitTitle(summary);
+  }
+
+  final location = intent.location.trim();
+  if (location.isNotEmpty) {
+    return _limitTitle('Rencana perjalanan ke $location');
+  }
+  return null;
+}
+
+String _limitTitle(String title) =>
+    String.fromCharCodes(title.runes.take(60)).trim();
+
 class TripCreationNotifier extends StateNotifier<TripCreationState> {
   final ApiClient _apiClient;
+  final AiConversationStore? _conversationStore;
+  final String? Function()? _currentUserId;
+  static const _uuid = Uuid();
 
-  TripCreationNotifier(this._apiClient) : super(TripCreationState());
+  TripCreationNotifier(
+    this._apiClient, {
+    AiConversationStore? conversationStore,
+    String? Function()? currentUserId,
+  })  : _conversationStore = conversationStore,
+        _currentUserId = currentUserId,
+        super(TripCreationState());
 
   /// Step 1: Submit raw query to Gemini via Backend Proxy
   Future<bool> submitPrompt(String query) async {
     if (query.trim().isEmpty) return false;
 
     final previousIntent = state.parsedIntent;
+    final history = state.conversationHistory;
+    final isNewConversation = state.activeConversationId == null;
+    final conversationId = state.activeConversationId ?? _uuid.v4();
+    final userMessage = query.trim();
     state = state.copyWith(
       isLoading: true,
       loadingMessage: 'Kelana sedang memahami pesan Anda...',
       errorMessage: null,
-      rawQuery: query,
+      rawQuery: userMessage,
+      activeConversationId: conversationId,
+      conversationHistory: _appendMessage(history, 'user', userMessage),
       clearParsedIntent: true,
+    );
+    var persistenceError = await _persistMessage(
+      conversationId: conversationId,
+      role: 'user',
+      text: userMessage,
+      title: isNewConversation ? 'Percakapan baru' : null,
+      parsedIntent: previousIntent,
     );
 
     try {
       final intent = await _apiClient.parseIntent(
-        query,
+        userMessage,
         preferences: previousIntent?.toJson(),
+        history: history.length <= 20
+            ? history
+            : history.sublist(history.length - 20),
       );
+      final response =
+          (intent.chatResponse != null && intent.chatResponse!.isNotEmpty)
+              ? intent.chatResponse!
+              : intent.userNotes;
       state = state.copyWith(
         isLoading: false,
         loadingMessage: null,
         parsedIntent: intent,
-        conversationHistory: _appendAssistantResponse(
-          state.conversationHistory,
-          (intent.chatResponse != null && intent.chatResponse!.isNotEmpty)
-              ? intent.chatResponse!
-              : intent.userNotes,
-        ),
+        conversationHistory:
+            _appendMessage(state.conversationHistory, 'model', response),
+        errorMessage: persistenceError,
       );
+      persistenceError = await _persistMessage(
+            conversationId: conversationId,
+            role: 'model',
+            text: response,
+            title: _titleForIntent(intent),
+            parsedIntent: intent,
+          ) ??
+          persistenceError;
+      if (persistenceError != null) {
+        state = state.copyWith(errorMessage: persistenceError);
+      }
       return true;
     } catch (e) {
+      const response =
+          'Maaf, terjadi gangguan saat memahami permintaan Anda. Silakan coba lagi.';
+      final analysisError = 'Gagal menganalisis permintaan: ${e.toString()}';
       state = state.copyWith(
         isLoading: false,
         loadingMessage: null,
-        errorMessage: 'Gagal menganalisis permintaan: ${e.toString()}',
-        conversationHistory: _appendAssistantResponse(
-          state.conversationHistory,
-          'Maaf, terjadi gangguan saat memahami permintaan Anda. Silakan coba lagi.',
-        ),
+        errorMessage: persistenceError == null
+            ? analysisError
+            : '$analysisError\n$persistenceError',
+        conversationHistory:
+            _appendMessage(state.conversationHistory, 'model', response),
       );
+      final responsePersistenceError = await _persistMessage(
+        conversationId: conversationId,
+        role: 'model',
+        text: response,
+      );
+      if (responsePersistenceError != null &&
+          responsePersistenceError != persistenceError) {
+        state = state.copyWith(
+          errorMessage: '${state.errorMessage}\n$responsePersistenceError',
+        );
+      }
       return false;
     }
   }
 
-  // List> _appendConversationTurn(
-  //   List> history,
-  //   String query,
-  //   String response,
-  // ) {
-  //   return _trimConversationHistory([
-  //     ...history,
-  //     {'role': 'user', 'text': query},
-  //     {'role': 'model', 'text': response},
-  //   ]);
-  // }
-
-  List<Map<String, String>> _appendAssistantResponse(
+  List<Map<String, String>> _appendMessage(
     List<Map<String, String>> history,
-    String response,
+    String role,
+    String text,
   ) {
-    return _trimConversationHistory([
+    return [
       ...history,
-      {'role': 'model', 'text': response},
-    ]);
+      {'role': role, 'text': text},
+    ];
   }
 
-  List<Map<String, String>> _trimConversationHistory(
-    List<Map<String, String>> history,
-  ) {
-    const maxMessages = 20;
-    if (history.length <= maxMessages) return history;
-    return history.sublist(history.length - maxMessages);
+  Future<String?> _persistMessage({
+    required String conversationId,
+    required String role,
+    required String text,
+    String? title,
+    ParsedIntent? parsedIntent,
+  }) async {
+    final userId = _currentUserId?.call();
+    final store = _conversationStore;
+    if (store == null || userId == null) return null;
+
+    try {
+      await store.appendMessage(
+        userId: userId,
+        conversationId: conversationId,
+        role: role,
+        text: text,
+        title: title,
+        parsedIntent: parsedIntent,
+      );
+      return null;
+    } catch (e) {
+      debugPrint('[AiConversations] Failed to save conversation: $e');
+      return 'Percakapan gagal disimpan ke akun Anda. Periksa koneksi lalu coba lagi.';
+    }
   }
 
   /// Update parsed intent fields manually from confirmation card
   void updateParsedIntent(ParsedIntent newIntent) {
     state = state.copyWith(parsedIntent: newIntent);
+    final userId = _currentUserId?.call();
+    final conversationId = state.activeConversationId;
+    final store = _conversationStore;
+    if (store != null && userId != null && conversationId != null) {
+      store
+          .updateIntent(
+        userId: userId,
+        conversationId: conversationId,
+        intent: newIntent,
+      )
+          .catchError((Object error) {
+        debugPrint(
+            '[AiConversations] Failed to save conversation intent: $error');
+        state = state.copyWith(
+          errorMessage: 'Perubahan rencana gagal disimpan ke percakapan Anda.',
+        );
+      });
+    }
+  }
+
+  Future<void> openConversation(String conversationId) async {
+    final userId = _currentUserId?.call();
+    final store = _conversationStore;
+    if (store == null || userId == null) {
+      throw StateError('Masuk ke akun untuk membuka percakapan tersimpan.');
+    }
+
+    final conversation = await store.loadConversation(userId, conversationId);
+    final lastUserMessage = conversation.messages.lastWhere(
+      (message) => message['role'] == 'user',
+      orElse: () => const {'text': ''},
+    );
+    state = TripCreationState(
+      rawQuery: lastUserMessage['text'] ?? '',
+      conversationHistory: conversation.messages,
+      activeConversationId: conversationId,
+      parsedIntent: conversation.parsedIntent,
+    );
   }
 
   void loadItinerary(Itinerary itinerary) {
@@ -307,5 +437,10 @@ class TripCreationNotifier extends StateNotifier<TripCreationState> {
 final tripCreationProvider =
     StateNotifierProvider<TripCreationNotifier, TripCreationState>((ref) {
   final apiClient = ref.watch(apiClientProvider);
-  return TripCreationNotifier(apiClient);
+  final conversationStore = ref.watch(aiConversationStoreProvider);
+  return TripCreationNotifier(
+    apiClient,
+    conversationStore: conversationStore,
+    currentUserId: () => FirebaseAuth.instance.currentUser?.uid,
+  );
 });

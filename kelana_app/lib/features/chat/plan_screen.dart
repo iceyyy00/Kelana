@@ -117,6 +117,38 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   bool _hasDestination(ParsedIntent? intent) =>
       intent != null && intent.location.trim().isNotEmpty;
 
+  Widget _buildChatMessage(Map<String, String> message) {
+    final isUser = message['role'] == 'user';
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 340),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isUser
+              ? AppColors.htmlPrimaryContainer
+              : AppColors.htmlSurfaceContainerLow,
+          border: isUser ? null : Border.all(color: AppColors.htmlBorder),
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(isUser ? 16 : 4),
+            bottomRight: Radius.circular(isUser ? 4 : 16),
+          ),
+        ),
+        child: Text(
+          message['text'] ?? '',
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.5,
+            color: isUser ? Colors.white : AppColors.htmlPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(tripCreationProvider);
@@ -249,41 +281,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 key: const PageStorageKey<String>('tab_plan_scroll'),
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
                 children: [
-                  if (state.rawQuery.isNotEmpty) ...[
+                  if (state.conversationHistory.isNotEmpty) ...[
                     Center(
                         child: _pill(
                             'Hari ini · ${TimeOfDay.now().format(context)} WIB',
                             AppColors.htmlSurfaceContainer,
                             AppColors.htmlTextTertiary)),
                     const SizedBox(height: 16),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 340),
-                        padding: const EdgeInsets.all(15),
-                        decoration: const BoxDecoration(
-                          color: AppColors.htmlPrimaryContainer,
-                          borderRadius: BorderRadius.only(
-                              topLeft: Radius.circular(18),
-                              topRight: Radius.circular(4),
-                              bottomLeft: Radius.circular(18),
-                              bottomRight: Radius.circular(18)),
-                        ),
-                        child: Text(state.rawQuery,
-                            style: const TextStyle(
-                                fontSize: 14,
-                                height: 1.5,
-                                color: Colors.white)),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Align(
-                        alignment: Alignment.centerRight,
-                        child: Text('Terkirim',
-                            style: TextStyle(
-                                fontSize: 10,
-                                color: AppColors.htmlTextTertiary))),
-                    const SizedBox(height: 16),
+                    ...state.conversationHistory.map(_buildChatMessage),
                   ],
                   if (state.isLoading)
                     _softMessage(
@@ -318,34 +323,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  if (intent?.chatResponse != null &&
-                      !_hasDestination(intent) &&
+                  if (intent != null &&
+                      _hasDestination(intent) &&
                       !state.isLoading) ...[
-                    _softMessage(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Kelana',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.htmlPrimaryContainer,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            intent!.chatResponse!,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              height: 1.5,
-                              color: AppColors.htmlPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ] else if (intent != null && !state.isLoading) ...[
                     _softMessage(
                       child: const Text(
                         'Sip! Ini detail perjalanan dan minat wisata yang aku tangkap. Sudah sesuai? Kamu bisa mengubahnya di bawah ini sebelum lanjut.',

@@ -49,6 +49,10 @@ export const geminiIntentResponseSchema = {
       type: "STRING",
       description: "Ringkasan preferensi khusus user atau catatan tambahan dalam Bahasa Indonesia yang ramah."
     },
+    conversation_title: {
+      type: "STRING",
+      description: "Judul maksimal 60 karakter yang merangkum seluruh percakapan perjalanan pengguna."
+    },
     chat_response: {
       type: "STRING",
       description: "Balasan percakapan alami dan bervariasi dari asisten untuk pesan terbaru pengguna."

@@ -225,7 +225,26 @@ export function heuristicParseIntent(rawQuery) {
   };
 }
 
-async function generateConversationalResponse(rawQuery, intentData, userPreferences) {
+function formatConversationHistory(history = []) {
+  return history
+    .map(message => {
+      const speaker = message.role === 'user' ? 'Pengguna' : 'Kelana';
+      const text = message.parts.map(part => part.text).join(' ');
+      return `${speaker}: ${text}`;
+    })
+    .join('\n');
+}
+
+function limitConversationTitle(value) {
+  return Array.from(String(value || '').trim()).slice(0, 60).join('');
+}
+
+async function generateConversationalResponse(
+  rawQuery,
+  intentData,
+  userPreferences,
+  history = [],
+) {
   if (config.mockMode === 'always' || !isGeminiAvailable()) {
     throw new Error('Gemini is required for chat responses but is unavailable.');
   }
@@ -242,14 +261,21 @@ async function generateConversationalResponse(rawQuery, intentData, userPreferen
       peopleCount: userPreferences.peopleCount || intentData.peopleCount || 1,
       categories: userPreferences.categories || intentData.categories || [],
     };
-    const prompt = `Balas pesan terbaru pengguna sebagai Kelana, asisten perjalanan yang ramah. Gunakan Bahasa Indonesia yang alami dan bervariasi, bukan template. Pahami pesan berdasarkan konteks. Jangan mengarang detail perjalanan dan jangan membuat itinerary. Jika destinasi belum diketahui, tanyakan destinasi dengan santai. Jika destinasi sudah diketahui, jangan tanyakan detail tambahan; tanggapi singkat dan arahkan pengguna untuk melanjutkan ke pilihan rekomendasi perjalanan. Kembalikan JSON valid dengan satu properti string: {"chat_response":"..."}.\nKonteks: ${JSON.stringify(conversationContext)}\nPesan terbaru: ${JSON.stringify(rawQuery)}`;
+    const prompt = `Balas pesan terbaru pengguna sebagai Kelana, asisten perjalanan yang ramah. Gunakan Bahasa Indonesia yang alami dan bervariasi, bukan template. Pahami pesan berdasarkan konteks. Jangan mengarang detail perjalanan dan jangan membuat itinerary. Jika destinasi belum diketahui, tanyakan destinasi dengan santai. Jika destinasi sudah diketahui, jangan tanyakan detail tambahan; tanggapi singkat dan arahkan pengguna untuk melanjutkan ke pilihan rekomendasi perjalanan. Buat juga conversation_title berupa ringkasan spesifik dari seluruh percakapan, maksimal 60 karakter, bukan sekadar mengulang pesan terakhir. Gunakan judul ringkasan sebelumnya jika tersedia agar konteks lama tetap terwakili. Kembalikan JSON valid: {"chat_response":"...","conversation_title":"..."}.\nRingkasan percakapan sebelumnya: ${JSON.stringify(userPreferences.conversation_title || '')}\nRiwayat percakapan terbaru:\n${formatConversationHistory(history)}\nKonteks perjalanan: ${JSON.stringify(conversationContext)}\nPesan terbaru: ${JSON.stringify(rawQuery)}`;
     const result = await generateWithAvailableModel(prompt, generationConfig);
     const parsed = parseGeminiIntentResponse(result.response.text().trim());
     const chatResponse = String(parsed.chat_response || '').trim();
     if (!chatResponse) {
       throw new Error('Gemini returned no chat_response for the conversation.');
     }
-    return { ...intentData, chat_response: chatResponse };
+    const conversationTitle = limitConversationTitle(
+      parsed.conversation_title || intentData.conversation_title,
+    );
+    return {
+      ...intentData,
+      chat_response: chatResponse,
+      conversation_title: conversationTitle,
+    };
   } catch (error) {
     console.error('[GeminiService] Error generating conversational response:', error.message);
     throw error;
@@ -259,7 +285,7 @@ async function generateConversationalResponse(rawQuery, intentData, userPreferen
 /**
  * Parse user prompt into structured travel intent using Gemini API
  */
-export async function parseUserIntent(rawQuery, userPreferences = {}) {
+export async function parseUserIntent(rawQuery, userPreferences = {}, history = []) {
   const extractedIntent = heuristicParseIntent(rawQuery);
   const previousLocation = String(userPreferences.location || '').trim();
   const location = extractedIntent.location || previousLocation;
@@ -283,20 +309,36 @@ export async function parseUserIntent(rawQuery, userPreferences = {}) {
       ? extractedIntent.dateTime
       : previousDateTime || 'Belum ditentukan',
     categories: extractedIntent.categories,
+    conversation_title: String(userPreferences.conversation_title || ''),
   };
 
   if (!location) {
-    return generateConversationalResponse(rawQuery, fallbackIntent, userPreferences);
+    return generateConversationalResponse(
+      rawQuery,
+      fallbackIntent,
+      userPreferences,
+      history,
+    );
   }
 
   const missingBudget = fallbackIntent.budget <= 0;
   const missingDate = fallbackIntent.dateTime === 'Belum ditentukan';
   if (missingBudget || missingDate) {
-    return generateConversationalResponse(rawQuery, fallbackIntent, userPreferences);
+    return generateConversationalResponse(
+      rawQuery,
+      fallbackIntent,
+      userPreferences,
+      history,
+    );
   }
 
   if (!extractedIntent.location) {
-    return fallbackIntent;
+    return generateConversationalResponse(
+      rawQuery,
+      fallbackIntent,
+      userPreferences,
+      history,
+    );
   }
 
   // If in pure mock mode or Gemini key is missing, use intelligent heuristic parser
@@ -324,6 +366,7 @@ Aturan Ekstraksi:
 - "dateTime": Tanggal/waktu/durasi yang benar-benar disebut user. Jangan mengasumsikan "Hari ini"; gunakan "Belum ditentukan" bila tidak disebut.
 - "peopleCount": Jumlah orang (integer, default 1).
 - "userNotes": Ringkasan ramah dalam Bahasa Indonesia mengenai apa yang diinginkan user.
+- "conversation_title": Ringkasan percakapan perjalanan secara keseluruhan dalam Bahasa Indonesia, maksimal 60 karakter. Perbarui berdasarkan ringkasan sebelumnya dan seluruh riwayat terbaru, bukan hanya pesan terakhir.
 - "chat_response": Balasan percakapan yang alami dan bervariasi dalam Bahasa Indonesia. Tanggapi pesan terbaru, jangan gunakan kalimat template, dan jangan mengarang detail yang belum disebutkan.
 
 Format output HARUS selalu JSON valid yang cocok dengan skema berikut:
@@ -337,11 +380,16 @@ Format output HARUS selalu JSON valid yang cocok dengan skema berikut:
   "dateTime": string,
   "peopleCount": number,
   "userNotes": string,
+  "conversation_title": string,
   "chat_response": string
 }
 `;
 
     const userMessage = `
+Riwayat Percakapan:
+${formatConversationHistory(history)}
+Ringkasan Percakapan Sebelumnya:
+${JSON.stringify(userPreferences.conversation_title || '')}
 Input User: "${rawQuery}"
 ${userPreferences && Object.keys(userPreferences).length > 0 ? `Preferensi Historis User: ${JSON.stringify(userPreferences)}` : ''}
     `;
@@ -382,6 +430,9 @@ ${userPreferences && Object.keys(userPreferences).length > 0 ? `Preferensi Histo
       peopleCount: Number(parsed.peopleCount) || 1,
       userNotes: parsed.userNotes || "Rencana perjalanan terstruktur oleh Kelana.",
       chat_response: chatResponse,
+      conversation_title: limitConversationTitle(
+        parsed.conversation_title || fallbackIntent.conversation_title,
+      ),
     };
   } catch (error) {
     console.error('[GeminiService] Error calling Gemini API:', error.message);
