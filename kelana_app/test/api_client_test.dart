@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kelana_app/core/network/api_client.dart';
+import 'package:kelana_app/models/itinerary.dart';
 import 'package:kelana_app/models/parsed_intent.dart';
+import 'package:kelana_app/providers/saved_itineraries_provider.dart';
 import 'package:kelana_app/providers/trip_creation_provider.dart';
 
 void main() {
@@ -197,6 +201,51 @@ void main() {
     expect(notifier.state.parsedIntent, isNull);
     notifier.dispose();
   });
+
+  test('saved itinerary cache is isolated between authenticated users',
+      () async {
+    final userAItinerary = Itinerary(
+      id: 'user-a-trip',
+      userId: 'user-A',
+      title: 'Private trip',
+      summary: 'User A local cache',
+      createdAt: '2026-10-05T09:00:00.000Z',
+      location: 'Bali',
+      places: const [],
+    );
+    final oldSharedCacheItinerary = Itinerary(
+      id: 'legacy-trip',
+      userId: 'user-A',
+      title: 'Legacy private trip',
+      summary: 'Old shared cache',
+      createdAt: '2026-10-04T09:00:00.000Z',
+      location: 'Bali',
+      places: const [],
+    );
+    SharedPreferences.setMockInitialValues({
+      'kelana_saved_itineraries_user-A': [
+        jsonEncode(userAItinerary.toJson()),
+      ],
+      'kelana_saved_itineraries': [
+        jsonEncode(oldSharedCacheItinerary.toJson()),
+      ],
+    });
+
+    final apiClient = _SavedItineraryApiClient();
+    final userBNotifier = SavedItinerariesNotifier(apiClient, userId: 'user-B');
+    await userBNotifier.loadSaved();
+
+    expect(userBNotifier.state, isEmpty);
+    expect(apiClient.savedIds, isEmpty);
+    userBNotifier.dispose();
+
+    final userANotifier = SavedItinerariesNotifier(apiClient, userId: 'user-A');
+    await userANotifier.loadSaved();
+
+    expect(userANotifier.state.map((itinerary) => itinerary.id),
+        contains('user-a-trip'));
+    userANotifier.dispose();
+  });
 }
 
 class _FakeApiClient extends ApiClient {
@@ -239,5 +288,20 @@ class _PendingApiClient extends ApiClient {
   }) {
     callCount++;
     return response;
+  }
+}
+
+class _SavedItineraryApiClient extends ApiClient {
+  _SavedItineraryApiClient() : super(customBaseUrl: 'http://127.0.0.1:1/');
+
+  final List<String> savedIds = [];
+
+  @override
+  Future<List<Itinerary>> getItineraries() async => [];
+
+  @override
+  Future<Itinerary> saveItinerary(Itinerary itinerary) async {
+    savedIds.add(itinerary.id);
+    return itinerary;
   }
 }
