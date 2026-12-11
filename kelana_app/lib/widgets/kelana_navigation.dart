@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../core/constants/app_colors.dart';
@@ -35,77 +37,86 @@ class KelanaBottomNavigation extends StatelessWidget {
           16,
           kelanaFloatingNavBarBottomMargin,
         ),
-        child: Material(
-          color: AppColors.htmlSurface.withValues(alpha: 0.98),
-          elevation: 8,
-          shadowColor: Colors.black26,
-          shape: RoundedRectangleBorder(
+        child: Container(
+          decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),
-            side: BorderSide(
-              color: AppColors.htmlBorder.withValues(alpha: 0.55),
-            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 22,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-          clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            height: kelanaFloatingNavBarHeight,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: _items.map((item) {
-                final active = item.$1 == currentPath;
-                final color = active
-                    ? AppColors.htmlPrimaryContainer
-                    : AppColors.htmlTextTertiary;
-                void handleTap() {
-                  if (active) return;
-                  if (!KelanaNavigationGuard.canNavigate(context)) return;
-                  context.go(item.$1);
-                }
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: Container(
+                height: kelanaFloatingNavBarHeight,
+                decoration: BoxDecoration(
+                  color: AppColors.navGlass,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: _items.map((item) {
+                    final active = item.$1 == currentPath;
+                    final color = active
+                        ? AppColors.onPrimaryContainer
+                        : AppColors.navIconInactive;
+                    void handleTap() {
+                      if (active) return;
+                      if (!KelanaNavigationGuard.canNavigate(context)) return;
+                      context.go(item.$1);
+                    }
 
-                return Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: active,
-                    label: item.$2,
-                    onTap: handleTap,
-                    child: InkWell(
-                      excludeFromSemantics: true,
-                      customBorder: const StadiumBorder(),
-                      onTap: handleTap,
-                      child: SizedBox(
-                        height: 58,
-                        child: Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeOutCubic,
-                                  width: 44,
-                                  height: 36,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: active
-                                        ? AppColors.htmlPrimaryContainer
-                                            .withValues(alpha: 0.14)
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: item.$1 == '/profile'
-                                      ? SizedBox(
-                                          width: 32,
-                                          height: 32,
-                                          child: Stack(
-                                            children: [
-                                              Container(
+                    return Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: active,
+                        label: item.$2,
+                        onTap: handleTap,
+                        child: InkWell(
+                          excludeFromSemantics: true,
+                          customBorder: const StadiumBorder(),
+                          onTap: handleTap,
+                          child: SizedBox(
+                            height: 58,
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 250),
+                                      curve: Curves.easeOutCubic,
+                                      width: 44,
+                                      height: 36,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: active
+                                            ? AppColors.primaryContainer
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: item.$1 == '/profile'
+                                          ? SizedBox(
+                                              width: 32,
+                                              height: 32,
+                                              child: Container(
                                                 decoration: BoxDecoration(
                                                   shape: BoxShape.circle,
                                                   border: Border.all(
-                                                    color: AppColors.htmlBorder,
+                                                    color: AppColors.outline,
                                                   ),
-                                                  color: AppColors.htmlSurface,
+                                                  color: AppColors.cardSurface,
                                                 ),
                                                 child: Center(
                                                   child: Container(
@@ -113,7 +124,8 @@ class KelanaBottomNavigation extends StatelessWidget {
                                                         const EdgeInsets.all(3),
                                                     decoration:
                                                         const BoxDecoration(
-                                                      color: Color(0xFFFAF7F2),
+                                                      color:
+                                                          AppColors.cardSurface,
                                                       shape: BoxShape.circle,
                                                     ),
                                                     child: Icon(
@@ -125,47 +137,34 @@ class KelanaBottomNavigation extends StatelessWidget {
                                                   ),
                                                 ),
                                               ),
-                                              Positioned(
-                                                right: 1,
-                                                bottom: 1,
-                                                child: Container(
-                                                  width: 9,
-                                                  height: 9,
-                                                  decoration: BoxDecoration(
-                                                    color: AppColors.success,
-                                                    shape: BoxShape.circle,
-                                                    border: Border.all(
-                                                      color: Colors.white,
-                                                      width: 2,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        )
-                                      : Icon(item.$3, size: 21, color: color),
+                                            )
+                                          : Icon(item.$3,
+                                              size: 21, color: color),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      item.$2,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: active
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: active
+                                            ? AppColors.onPrimaryContainer
+                                            : AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  item.$2,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: active
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: color,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                );
-              }).toList(),
+                    );
+                  }).toList(),
+                ),
+              ),
             ),
           ),
         ),

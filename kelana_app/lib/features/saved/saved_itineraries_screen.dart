@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/navigation/kelana_transitions.dart';
+import '../../models/place.dart';
 import '../../providers/saved_itineraries_provider.dart';
 import '../../providers/trip_creation_provider.dart';
 import '../../widgets/kelana_navigation.dart';
@@ -93,15 +93,10 @@ class _SavedItinerariesScreenState
 
   @override
   Widget build(BuildContext context) {
-    final savedList = ref.watch(savedItinerariesProvider);
-    final currencyFormatter = NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    );
+    final savedPlaces = ref.watch(savedPlacesProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.htmlBackground,
+      backgroundColor: AppColors.bgSand,
       extendBody: true,
       body: SafeArea(
         bottom: false,
@@ -119,11 +114,10 @@ class _SavedItinerariesScreenState
                               style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.htmlPrimary))),
-                      Text('${savedList.length} item',
+                                  color: AppColors.primaryDark))),
+                      Text('${savedPlaces.length} item',
                           style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.htmlTextSecondary)),
+                              fontSize: 11, color: AppColors.textSecondary)),
                       IconButton(
                         onPressed: _showEnterCodeDialog,
                         tooltip: 'Masukkan kode share',
@@ -133,23 +127,22 @@ class _SavedItinerariesScreenState
                     ],
                   ),
                   const Text(
-                    'Daftar destinasi dan rencana yang ingin Anda kunjungi.',
+                    'Tempat dan ide yang ingin Anda kunjungi.',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 13, color: AppColors.htmlTextSecondary),
+                    style:
+                        TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                        color: AppColors.htmlSurfaceContainerHigh,
+                        color: AppColors.surfaceVariantHigh,
                         borderRadius: BorderRadius.circular(14)),
                     child: Row(
                       children: [
                         _savedTab('Tempat', Icons.place_outlined, 0),
-                        _savedTab('Rencana', Icons.luggage_outlined, 1),
-                        _savedTab('Ide', Icons.lightbulb_outline_rounded, 2),
+                        _savedTab('Ide', Icons.lightbulb_outline_rounded, 1),
                       ],
                     ),
                   ),
@@ -158,241 +151,8 @@ class _SavedItinerariesScreenState
             ),
             Expanded(
               child: _selectedTab == 0
-                  ? _buildSavedPlaces(savedList)
-                  : _selectedTab == 2
-                      ? _buildIdeasTab()
-                      : savedList.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(32),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.map_outlined,
-                                      size: 64,
-                                      color: Colors.grey.shade400,
-                                    ),
-                                    const SizedBox(height: 16),
-                                    const Text(
-                                      'Belum Ada Itinerary Tersimpan',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    const Text(
-                                      'Buat rencana perjalanan pertama Anda dari halaman Beranda!',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 24),
-                                    ElevatedButton(
-                                      onPressed: () => context.go('/home'),
-                                      child: const Text('Mulai Buat Itinerary'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : ListView.builder(
-                              key: const PageStorageKey<String>(
-                                  'tab_saved_scroll'),
-                              padding: EdgeInsets.fromLTRB(
-                                16,
-                                12,
-                                16,
-                                kelanaFloatingNavBarClearance(context),
-                              ),
-                              itemCount: savedList.length,
-                              itemBuilder: (context, index) {
-                                final itin = savedList[index];
-                                final visitedCount = itin.visitedCount;
-                                final totalCount = itin.places.length;
-                                final progress = totalCount > 0
-                                    ? visitedCount / totalCount
-                                    : 0.0;
-
-                                return Card(
-                                  margin: const EdgeInsets.only(bottom: 14),
-                                  elevation: 1.5,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                    side: const BorderSide(
-                                        color: AppColors.border),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(16),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        // Title row
-                                        Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                itin.title,
-                                                style: const TextStyle(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: AppColors.textPrimary,
-                                                ),
-                                              ),
-                                            ),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 4,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: progress == 1.0
-                                                    ? AppColors.success
-                                                        .withValues(alpha: 0.12)
-                                                    : AppColors.primary
-                                                        .withValues(alpha: 0.1),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Text(
-                                                progress == 1.0
-                                                    ? 'Selesai'
-                                                    : 'Aktif',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: progress == 1.0
-                                                      ? AppColors.success
-                                                      : AppColors.primary,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          itin.summary,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ),
-
-                                        const SizedBox(height: 12),
-
-                                        // Progress bar for visited places
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                                child: LinearProgressIndicator(
-                                                  value: progress,
-                                                  backgroundColor:
-                                                      Colors.grey.shade200,
-                                                  valueColor:
-                                                      const AlwaysStoppedAnimation(
-                                                    AppColors.success,
-                                                  ),
-                                                  minHeight: 6,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Text(
-                                              '$visitedCount/$totalCount dikunjungi',
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.textSecondary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-
-                                        const Divider(height: 24),
-
-                                        // Action Buttons
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              currencyFormatter.format(
-                                                  itin.totalEstimatedCost),
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.primary,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                            Row(
-                                              children: [
-                                                IconButton(
-                                                  icon: const Icon(
-                                                    Icons.delete_outline,
-                                                    size: 20,
-                                                    color: Colors.redAccent,
-                                                  ),
-                                                  tooltip: 'Hapus',
-                                                  onPressed: () {
-                                                    ref
-                                                        .read(
-                                                            savedItinerariesProvider
-                                                                .notifier)
-                                                        .removeItinerary(
-                                                            itin.id);
-                                                  },
-                                                ),
-                                                const SizedBox(width: 4),
-                                                ElevatedButton(
-                                                  onPressed: () {
-                                                    if (!KelanaNavigationGuard
-                                                        .canNavigate(context)) {
-                                                      return;
-                                                    }
-                                                    ref
-                                                        .read(
-                                                            tripCreationProvider
-                                                                .notifier)
-                                                        .loadItinerary(itin);
-                                                    context.push('/itinerary');
-                                                  },
-                                                  style:
-                                                      ElevatedButton.styleFrom(
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                      horizontal: 14,
-                                                      vertical: 8,
-                                                    ),
-                                                    textStyle: const TextStyle(
-                                                        fontSize: 12),
-                                                  ),
-                                                  child:
-                                                      const Text('Buka Rute'),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
+                  ? _buildSavedPlaces(savedPlaces)
+                  : _buildIdeasTab(),
             ),
           ],
         ),
@@ -410,24 +170,23 @@ class _SavedItinerariesScreenState
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
-              color: selected ? AppColors.htmlSurface : Colors.transparent,
+              color: selected ? AppColors.cardSurface : Colors.transparent,
               borderRadius: BorderRadius.circular(11)),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon,
                   size: 17,
-                  color: selected
-                      ? AppColors.htmlPrimaryContainer
-                      : AppColors.htmlTextSecondary),
+                  color:
+                      selected ? AppColors.primary : AppColors.textSecondary),
               const SizedBox(width: 5),
               Text(label,
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                       color: selected
-                          ? AppColors.htmlPrimaryContainer
-                          : AppColors.htmlTextSecondary)),
+                          ? AppColors.primary
+                          : AppColors.textSecondary)),
             ],
           ),
         ),
@@ -435,17 +194,38 @@ class _SavedItinerariesScreenState
     );
   }
 
-  Widget _buildSavedPlaces(List<dynamic> itineraries) {
-    final places = <String, dynamic>{};
-    for (final itinerary in itineraries) {
-      for (final place in itinerary.places) {
-        places[place.placeId] = place;
-      }
-    }
+  Widget _buildSavedPlaces(List<Place> places) {
     if (places.isEmpty) {
       return const Center(
-          child: Text('Belum ada tempat tersimpan.',
-              style: TextStyle(color: AppColors.htmlTextSecondary)));
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.bookmark_border_rounded,
+                  size: 44, color: AppColors.textSecondary),
+              SizedBox(height: 12),
+              Text(
+                'Belum ada tempat tersimpan',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              SizedBox(height: 6),
+              Text(
+                'Simpan destinasi dari detail itinerary untuk menemukannya di sini.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
     final currency =
         NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
@@ -460,12 +240,12 @@ class _SavedItinerariesScreenState
         Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-              color: AppColors.htmlSurfaceContainerLow,
+              color: AppColors.surfaceVariantLow,
               borderRadius: BorderRadius.circular(14)),
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.route_outlined, color: AppColors.htmlPrimaryContainer),
+              Icon(Icons.route_outlined, color: AppColors.primary),
               SizedBox(width: 10),
               Expanded(
                   child: Text(
@@ -473,7 +253,7 @@ class _SavedItinerariesScreenState
                       style: TextStyle(
                           fontSize: 12,
                           height: 1.45,
-                          color: AppColors.htmlTextSecondary))),
+                          color: AppColors.textSecondary))),
             ],
           ),
         ),
@@ -482,9 +262,9 @@ class _SavedItinerariesScreenState
             style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: AppColors.htmlPrimary)),
+                color: AppColors.primaryDark)),
         const SizedBox(height: 10),
-        ...places.values.map((place) => Card(
+        ...places.map((place) => Card(
               clipBehavior: Clip.antiAlias,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -509,7 +289,7 @@ class _SavedItinerariesScreenState
                                     style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.htmlPrimary))),
+                                        color: AppColors.primaryDark))),
                             Text('★ ${place.rating}',
                                 style: const TextStyle(
                                     fontSize: 12,
@@ -520,14 +300,13 @@ class _SavedItinerariesScreenState
                         const SizedBox(height: 4),
                         Text(place.category,
                             style: const TextStyle(
-                                fontSize: 12, color: AppColors.htmlSecondary)),
+                                fontSize: 12, color: AppColors.accent)),
                         const SizedBox(height: 5),
                         Text(place.address,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.htmlTextSecondary)),
+                                fontSize: 12, color: AppColors.textSecondary)),
                         const SizedBox(height: 12),
                         Row(
                           children: [
@@ -547,12 +326,21 @@ class _SavedItinerariesScreenState
                                     size: 18),
                                 label: const Text('Tambah ke rencana'),
                                 style: FilledButton.styleFrom(
-                                    backgroundColor:
-                                        AppColors.htmlPrimaryContainer,
+                                    backgroundColor: AppColors.primary,
                                     foregroundColor: Colors.white),
                               ),
                             ),
                             const SizedBox(width: 10),
+                            IconButton(
+                              tooltip: 'Hapus dari tempat tersimpan',
+                              onPressed: () => ref
+                                  .read(savedPlacesProvider.notifier)
+                                  .togglePlace(place),
+                              icon: const Icon(
+                                Icons.bookmark_remove_rounded,
+                                color: AppColors.primary,
+                              ),
+                            ),
                             Text(
                                 place.estimatedPrice == 0
                                     ? 'Gratis'
@@ -560,7 +348,7 @@ class _SavedItinerariesScreenState
                                 style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.htmlPrimaryContainer)),
+                                    color: AppColors.primary)),
                           ],
                         ),
                       ],
@@ -580,11 +368,11 @@ class _SavedItinerariesScreenState
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.lightbulb_outline_rounded,
-                  size: 44, color: AppColors.htmlTextTertiary),
+                  size: 44, color: AppColors.textSecondary),
               SizedBox(height: 12),
               Text('Ide perjalanan akan muncul di sini.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.htmlTextSecondary)),
+                  style: TextStyle(color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -592,9 +380,9 @@ class _SavedItinerariesScreenState
 
   Widget _placeImagePlaceholder() => Container(
         height: 150,
-        color: AppColors.htmlSurfaceContainerHigh,
+        color: AppColors.surfaceVariantHigh,
         child: const Center(
             child: Icon(Icons.landscape_outlined,
-                size: 38, color: AppColors.htmlTextTertiary)),
+                size: 38, color: AppColors.textSecondary)),
       );
 }

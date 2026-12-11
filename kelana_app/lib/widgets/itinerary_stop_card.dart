@@ -7,16 +7,24 @@ class ItineraryStopCard extends StatelessWidget {
   final Place place;
   final int index;
   final bool isFirst;
+  final bool isDestinationSaved;
+  final bool isCheckpointSaved;
   final ValueChanged<bool?> onToggleVisited;
   final VoidCallback onRemove;
+  final VoidCallback onToggleDestination;
+  final VoidCallback onSaveCheckpoint;
 
   const ItineraryStopCard({
     super.key,
     required this.place,
     required this.index,
     required this.isFirst,
+    this.isDestinationSaved = false,
+    this.isCheckpointSaved = false,
     required this.onToggleVisited,
     required this.onRemove,
+    required this.onToggleDestination,
+    required this.onSaveCheckpoint,
   });
 
   @override
@@ -42,29 +50,29 @@ class ItineraryStopCard extends StatelessWidget {
                 Container(
                   width: 2,
                   height: 24,
-                  color: AppColors.htmlBorder,
+                  color: AppColors.outline,
                 ),
                 const SizedBox(width: 14),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.htmlSurfaceContainer,
+                    color: AppColors.surfaceVariant,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.htmlBorder, width: 0.8),
+                    border: Border.all(color: AppColors.outline, width: 0.8),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(Icons.directions_walk_rounded,
-                          size: 14, color: AppColors.htmlPrimaryContainer),
+                          size: 14, color: AppColors.primary),
                       const SizedBox(width: 6),
                       Text(
                         'Estimasi ${place.estimatedTravelTimeFromPrevious} menit perjalanan',
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.htmlTextSecondary,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -78,13 +86,14 @@ class ItineraryStopCard extends StatelessWidget {
         Card(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           elevation: 0,
-          color: place.visited
-              ? AppColors.htmlSurfaceContainer
-              : AppColors.htmlSurface,
+          color:
+              place.visited ? AppColors.surfaceVariantLow : AppColors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(
-              color: place.visited ? Colors.green.shade200 : AppColors.border,
+              color: place.visited
+                  ? AppColors.success.withValues(alpha: 0.55)
+                  : AppColors.outline,
               width: 1,
             ),
           ),
@@ -99,9 +108,8 @@ class ItineraryStopCard extends StatelessWidget {
                     // Stop Number Circle
                     CircleAvatar(
                       radius: 14,
-                      backgroundColor: place.visited
-                          ? AppColors.success
-                          : AppColors.htmlPrimaryContainer,
+                      backgroundColor:
+                          place.visited ? AppColors.success : AppColors.primary,
                       child: Text(
                         '${index + 1}',
                         style: const TextStyle(
@@ -142,10 +150,19 @@ class ItineraryStopCard extends StatelessWidget {
                       ),
                     ),
 
-                    // Drag handle for reordering
-                    const Icon(
-                      Icons.drag_indicator_rounded,
-                      color: AppColors.textSecondary,
+                    IconButton(
+                      tooltip: isDestinationSaved
+                          ? 'Hapus dari tempat tersimpan'
+                          : 'Simpan destinasi',
+                      onPressed: onToggleDestination,
+                      icon: Icon(
+                        isDestinationSaved
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        color: isDestinationSaved
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -162,22 +179,22 @@ class ItineraryStopCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppColors.htmlSurfaceContainer,
+                          color: AppColors.surfaceVariant,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.htmlBorder),
+                          border: Border.all(color: AppColors.outline),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(Icons.schedule,
-                                size: 13, color: AppColors.htmlSecondary),
+                                size: 13, color: AppColors.accent),
                             const SizedBox(width: 4),
                             Text(
                               'Tiba: ${place.suggestedArrivalTime}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.htmlPrimaryContainer,
+                                color: AppColors.primary,
                               ),
                             ),
                           ],
@@ -188,22 +205,22 @@ class ItineraryStopCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppColors.htmlSurfaceContainerHigh,
+                          color: AppColors.surfaceVariantHigh,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.htmlBorder),
+                          border: Border.all(color: AppColors.outline),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(Icons.timer_outlined,
-                                size: 13, color: AppColors.htmlTextSecondary),
+                                size: 13, color: AppColors.textSecondary),
                             const SizedBox(width: 4),
                             Text(
                               '${place.suggestedDurationMinutes} menit',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.htmlTextSecondary,
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ],
@@ -213,7 +230,7 @@ class ItineraryStopCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppColors.htmlSurfaceContainerHigh,
+                        color: AppColors.surfaceVariantHigh,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -223,7 +240,7 @@ class ItineraryStopCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.htmlPrimaryContainer,
+                          color: AppColors.primary,
                         ),
                       ),
                     ),
@@ -237,14 +254,14 @@ class ItineraryStopCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.htmlSurfaceContainerLow,
+                      color: AppColors.surfaceVariantLow,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Icon(Icons.lightbulb_outline,
-                            size: 16, color: AppColors.htmlPrimaryContainer),
+                            size: 16, color: AppColors.primary),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -252,7 +269,7 @@ class ItineraryStopCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 12,
                               fontStyle: FontStyle.italic,
-                              color: AppColors.htmlTextSecondary,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ),
@@ -294,9 +311,36 @@ class ItineraryStopCard extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
+                    if (place.visited && !isCheckpointSaved)
+                      TextButton.icon(
+                        onPressed: onSaveCheckpoint,
+                        icon: const Icon(Icons.save_outlined, size: 18),
+                        label: const Text('Simpan Checkpoint'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          minimumSize: const Size(44, 44),
+                        ),
+                      )
+                    else if (place.visited)
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.check_circle,
+                              size: 18, color: AppColors.success),
+                          SizedBox(width: 4),
+                          Text(
+                            'Tersimpan',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ],
+                      ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline,
-                          size: 20, color: Colors.redAccent),
+                          size: 20, color: AppColors.error),
                       tooltip: 'Hapus dari itinerary',
                       onPressed: onRemove,
                     ),

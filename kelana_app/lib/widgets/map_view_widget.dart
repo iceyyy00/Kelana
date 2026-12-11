@@ -140,13 +140,13 @@ class _MapViewWidgetState extends State<MapViewWidget> {
         height: 240,
         margin: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.blueGrey.shade900,
+          color: AppColors.darkSurface,
           borderRadius: BorderRadius.circular(20),
         ),
         child: const Center(
           child: Text(
             'Peta rute perjalanan akan muncul di sini',
-            style: TextStyle(color: Colors.white70),
+            style: TextStyle(color: AppColors.darkTextSecondary),
           ),
         ),
       );
@@ -156,7 +156,7 @@ class _MapViewWidgetState extends State<MapViewWidget> {
       height: 260,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
+        color: AppColors.darkSurface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -279,7 +279,7 @@ class _MapViewWidgetState extends State<MapViewWidget> {
                   children: [
                     const Icon(
                       Icons.map_outlined,
-                      color: Colors.tealAccent,
+                      color: AppColors.primaryLight,
                       size: 14,
                     ),
                     const SizedBox(width: 6),
@@ -390,7 +390,7 @@ class _MapViewWidgetState extends State<MapViewWidget> {
                         icon: const Icon(
                           Icons.close,
                           size: 16,
-                          color: Colors.grey,
+                          color: AppColors.textSecondary,
                         ),
                         onPressed: () =>
                             setState(() => _selectedPlaceIndex = null),
@@ -406,7 +406,7 @@ class _MapViewWidgetState extends State<MapViewWidget> {
               left: 8,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Color(0xDDFFFFFF),
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.all(Radius.circular(4)),
                 ),
                 child: Padding(

@@ -88,7 +88,7 @@ class _TypingGreetingState extends State<_TypingGreeting> {
         height: 1.12,
         fontWeight: FontWeight.w800,
         letterSpacing: -1.2,
-        color: AppColors.htmlPrimaryContainer,
+        color: AppColors.primary,
       ),
     );
   }
@@ -103,6 +103,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _greetingIndex = 0;
   int _subGreetingIndex = 1;
   bool _promptFocused = false;
+  bool _sendPressed = false;
 
   static const List<String> _promptSuggestions = [
     'Rencanakan slow weekend 2 hari di Jogja',
@@ -215,7 +216,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : userName.split(RegExp(r'\s+')).first;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.bgSand,
       extendBody: true,
       body: SafeArea(
         bottom: false,
@@ -307,7 +308,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     fontFamily: 'Inter',
                     fontSize: 16,
                     height: 1.35,
-                    color: AppColors.htmlTextSecondary,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 transitionBuilder: (child, animation) =>
@@ -330,17 +331,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF7F2),
+        color: AppColors.cardSurface,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: const Color(0xFFE8E0D5),
+          color: _promptFocused ? AppColors.primary : AppColors.outline,
           width: 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F3D47).withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -358,9 +359,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 fontFamily: 'Inter',
                 fontSize: 15,
                 height: 1.4,
-                color: AppColors.htmlPrimaryContainer,
+                color: AppColors.textPrimary,
               ),
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 isDense: true,
                 filled: true,
                 fillColor: Colors.transparent,
@@ -368,14 +369,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 hintStyle: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 15,
-                  color: AppColors.htmlTextSecondary.withValues(alpha: 0.65),
+                  color: AppColors.textSecondary,
                 ),
-                constraints: const BoxConstraints(minHeight: 44),
+                constraints: BoxConstraints(minHeight: 44),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 disabledBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 10),
+                contentPadding: EdgeInsets.fromLTRB(0, 12, 0, 10),
               ),
             ),
           ),
@@ -383,35 +384,48 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           Semantics(
             button: true,
             label: 'Kirim prompt',
-            child: SizedBox(
-              width: 36,
-              height: 36,
-              child: FilledButton(
-                onPressed: isLoading
-                    ? null
-                    : () => _submitPrompt(_promptController.text),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFE8613C),
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: const Color(0xFFE8E0D5),
-                  padding: EdgeInsets.zero,
-                  shape: const CircleBorder(),
-                  elevation: 4,
-                  shadowColor: const Color(0xFFE8613C).withValues(alpha: 0.28),
+            child: GestureDetector(
+              onTapDown:
+                  isLoading ? null : (_) => setState(() => _sendPressed = true),
+              onTapUp: isLoading
+                  ? null
+                  : (_) => setState(() => _sendPressed = false),
+              onTapCancel: () => setState(() => _sendPressed = false),
+              child: AnimatedScale(
+                scale: _sendPressed ? 0.96 : 1,
+                duration: const Duration(milliseconds: 120),
+                curve: Curves.easeOutCubic,
+                child: SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: FilledButton(
+                    onPressed: isLoading
+                        ? null
+                        : () => _submitPrompt(_promptController.text),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.secondary,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: AppColors.outline,
+                      padding: EdgeInsets.zero,
+                      shape: const CircleBorder(),
+                      elevation: 0,
+                      shadowColor: AppColors.secondary.withValues(alpha: 0.28),
+                    ),
+                    child: isLoading
+                        ? const SizedBox(
+                            width: 17,
+                            height: 17,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 20,
+                          ),
+                  ),
                 ),
-                child: isLoading
-                    ? const SizedBox(
-                        width: 17,
-                        height: 17,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(
-                        Icons.arrow_upward_rounded,
-                        size: 20,
-                      ),
               ),
             ),
           ),
@@ -431,7 +445,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               Icon(
                 Icons.lightbulb_outline_rounded,
                 size: 14,
-                color: Color(0xFFE8613C),
+                color: AppColors.primary,
               ),
               SizedBox(width: 6),
               Text(
@@ -442,7 +456,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   height: 1.2,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
-                  color: AppColors.htmlTextSecondary,
+                  color: AppColors.primary,
                 ),
               ),
             ],
@@ -461,9 +475,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFAF7F2),
+                  color: AppColors.cardSurface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE8E0D5)),
+                  border: Border.all(color: AppColors.outline),
                 ),
                 child: Row(
                   children: [
@@ -471,7 +485,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       width: 8,
                       height: 8,
                       decoration: const BoxDecoration(
-                        color: Color(0xFFF2A07F),
+                        color: AppColors.primary,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -486,7 +500,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           fontSize: 13,
                           height: 1.35,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.htmlPrimaryContainer,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -494,7 +508,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const Icon(
                       Icons.north_east_rounded,
                       size: 16,
-                      color: AppColors.htmlTextTertiary,
+                      color: AppColors.primary,
                     ),
                   ],
                 ),
@@ -530,7 +544,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   height: 1.2,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
-                  color: AppColors.htmlTextSecondary,
+                  color: AppColors.textSecondary,
                 ),
               ),
               InkWell(
@@ -551,14 +565,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           fontSize: 12,
                           height: 1.2,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFFE8613C),
+                          color: AppColors.primary,
                         ),
                       ),
                       SizedBox(width: 2),
                       Icon(
                         Icons.arrow_forward_rounded,
                         size: 14,
-                        color: Color(0xFFE8613C),
+                        color: AppColors.primary,
                       ),
                     ],
                   ),
@@ -581,9 +595,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               constraints: const BoxConstraints(minHeight: 68),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFAF7F2),
+                color: AppColors.cardSurface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE8E0D5)),
+                border: Border.all(color: AppColors.outline),
               ),
               child: Row(
                 children: [
@@ -594,13 +608,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                          color:
-                              const Color(0xFFE8E0D5).withValues(alpha: 0.7)),
+                          color: AppColors.outline.withValues(alpha: 0.7)),
                     ),
                     child: const Icon(
                       Icons.explore_outlined,
                       size: 20,
-                      color: AppColors.htmlPrimaryContainer,
+                      color: AppColors.primary,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -618,7 +631,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             fontSize: 14,
                             height: 1.25,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.htmlPrimaryContainer,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -635,7 +648,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             fontFamily: 'Inter',
                             fontSize: 11,
                             height: 1.25,
-                            color: AppColors.htmlTextSecondary,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -645,7 +658,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const Icon(
                     Icons.chevron_right_rounded,
                     size: 18,
-                    color: AppColors.htmlTextSecondary,
+                    color: AppColors.textSecondary,
                   ),
                 ],
               ),

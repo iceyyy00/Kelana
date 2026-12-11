@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/itinerary.dart';
+import '../models/place.dart';
 import '../core/network/api_client.dart';
 import 'trip_creation_provider.dart';
 
@@ -30,7 +31,8 @@ class SavedItinerariesNotifier extends StateNotifier<List<Itinerary>> {
     try {
       final remoteItineraries = await _apiClient.getItineraries();
       final mergedItineraries = [...remoteItineraries];
-      final remoteIds = remoteItineraries.map((itinerary) => itinerary.id).toSet();
+      final remoteIds =
+          remoteItineraries.map((itinerary) => itinerary.id).toSet();
       for (final itinerary in localItineraries) {
         if (!remoteIds.contains(itinerary.id)) {
           mergedItineraries.add(await _apiClient.saveItinerary(itinerary));
@@ -121,4 +123,51 @@ final savedItinerariesProvider =
     StateNotifierProvider<SavedItinerariesNotifier, List<Itinerary>>((ref) {
   final client = ref.watch(apiClientProvider);
   return SavedItinerariesNotifier(client);
+});
+
+class SavedPlacesNotifier extends StateNotifier<List<Place>> {
+  static const String _storageKey = 'kelana_saved_places';
+
+  SavedPlacesNotifier() : super([]) {
+    _loadSaved();
+  }
+
+  Future<void> _loadSaved() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonList = prefs.getStringList(_storageKey) ?? [];
+      state = jsonList
+          .map((item) =>
+              Place.fromJson(jsonDecode(item) as Map<String, dynamic>))
+          .toList();
+    } catch (_) {}
+  }
+
+  bool isSaved(String placeId) =>
+      state.where((place) => place.placeId == placeId).isNotEmpty;
+
+  Future<void> togglePlace(Place place) async {
+    final exists = state
+        .where((savedPlace) => savedPlace.placeId == place.placeId)
+        .isNotEmpty;
+    state = exists
+        ? state
+            .where((savedPlace) => savedPlace.placeId != place.placeId)
+            .toList()
+        : [place.copyWith(visited: false), ...state];
+    await _persist();
+  }
+
+  Future<void> _persist() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _storageKey,
+      state.map((place) => jsonEncode(place.toJson())).toList(),
+    );
+  }
+}
+
+final savedPlacesProvider =
+    StateNotifierProvider<SavedPlacesNotifier, List<Place>>((ref) {
+  return SavedPlacesNotifier();
 });
