@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
@@ -18,6 +20,10 @@ class TripCreationState {
   final String rawQuery;
   final List<Map<String, String>> conversationHistory;
   final String? activeConversationId;
+  final String? sessionId;
+  final String? sessionTitle;
+  final String sessionStatus;
+  final DateTime? sessionUpdatedAt;
   final ParsedIntent? parsedIntent;
   final List<Place> recommendedPlaces;
   final List<Place> selectedPlaces;
@@ -30,6 +36,10 @@ class TripCreationState {
     this.rawQuery = '',
     this.conversationHistory = const [],
     this.activeConversationId,
+    this.sessionId,
+    this.sessionTitle,
+    this.sessionStatus = 'ongoing',
+    this.sessionUpdatedAt,
     this.parsedIntent,
     this.recommendedPlaces = const [],
     this.selectedPlaces = const [],
@@ -44,6 +54,10 @@ class TripCreationState {
     List<Map<String, String>>? conversationHistory,
     String? activeConversationId,
     bool clearActiveConversation = false,
+    String? sessionId,
+    String? sessionTitle,
+    String? sessionStatus,
+    DateTime? sessionUpdatedAt,
     ParsedIntent? parsedIntent,
     bool clearParsedIntent = false,
     List<Place>? recommendedPlaces,
@@ -59,6 +73,10 @@ class TripCreationState {
       activeConversationId: clearActiveConversation
           ? null
           : activeConversationId ?? this.activeConversationId,
+      sessionId: sessionId ?? this.sessionId,
+      sessionTitle: sessionTitle ?? this.sessionTitle,
+      sessionStatus: sessionStatus ?? this.sessionStatus,
+      sessionUpdatedAt: sessionUpdatedAt ?? this.sessionUpdatedAt,
       parsedIntent:
           clearParsedIntent ? null : parsedIntent ?? this.parsedIntent,
       recommendedPlaces: recommendedPlaces ?? this.recommendedPlaces,
@@ -94,6 +112,8 @@ class TripCreationNotifier extends StateNotifier<TripCreationState> {
   final AiConversationStore? _conversationStore;
   final String? Function()? _currentUserId;
   static const _uuid = Uuid();
+  static const _sessionsKey = 'kelana_trip_sessions_v1';
+  static const _activeSessionKey = 'kelana_active_trip_session_v1';
 
   TripCreationNotifier(
     this._apiClient, {
