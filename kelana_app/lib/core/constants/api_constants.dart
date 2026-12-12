@@ -25,5 +25,6 @@ class ApiConstants {
   static const String searchPlaces = 'api/search-places';
   static const String buildItinerary = 'api/build-itinerary';
   static const String itineraries = 'api/itineraries';
+  static const String chatSessions = 'api/chat-sessions';
   static const String share = 'api/share';
 }

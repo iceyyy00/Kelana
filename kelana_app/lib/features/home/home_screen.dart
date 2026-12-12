@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/navigation/kelana_transitions.dart';
 import '../../models/itinerary.dart';
+import '../../providers/ai_conversations_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/saved_itineraries_provider.dart';
 import '../../providers/trip_creation_provider.dart';
@@ -167,8 +168,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (prompt.isEmpty || ref.read(tripCreationProvider).isLoading) return;
     if (!KelanaNavigationGuard.canNavigate(context)) return;
 
+    ref.read(tripCreationProvider.notifier).reset();
     ref.read(tripCreationProvider.notifier).submitPrompt(prompt);
     context.push('/chat');
+  }
+
+  Future<void> _openConversation(AiConversation conversation) async {
+    if (!KelanaNavigationGuard.canNavigate(context)) return;
+    try {
+      await ref
+          .read(tripCreationProvider.notifier)
+          .openConversation(conversation.id);
+      if (mounted) context.push('/chat');
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membuka percakapan: $error')),
+      );
+    }
   }
 
   void _prefillPrompt(String prompt) {
@@ -209,6 +226,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
     final savedList = ref.watch(savedItinerariesProvider);
+    final conversationsState = ref.watch(aiConversationsProvider);
     final tripState = ref.watch(tripCreationProvider);
     final userName = auth.user?.name.trim();
     final displayName = userName == null || userName.isEmpty
@@ -233,19 +251,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 24,
                 kelanaFloatingNavBarClearance(context),
               ),
-              child: SizedBox(
-                height: contentHeight,
-                child: Column(
-                  children: [
-                    const Spacer(),
-                    _buildGreetingAndPrompt(
-                      displayName,
-                      tripState.isLoading,
-                    ),
-                    const Spacer(),
-                    if (savedList.isNotEmpty)
-                      _buildRecentJourney(savedList.first),
-                  ],
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: contentHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
+                      const Spacer(),
+                      _buildGreetingAndPrompt(
+                        displayName,
+                        tripState.isLoading,
+                      ),
+                      const SizedBox(height: 18),
+                      _buildRecentConversations(conversationsState),
+                      const Spacer(),
+                      if (savedList.isNotEmpty)
+                        _buildRecentJourney(savedList.first),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -253,6 +275,141 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
       bottomNavigationBar: const KelanaBottomNavigation(currentPath: '/home'),
+    );
+  }
+
+  Widget _buildRecentConversations(
+    AsyncValue<List<AiConversation>> conversationsState,
+  ) {
+    return conversationsState.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Percakapan tersimpan gagal dimuat.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.htmlTextSecondary,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => ref.invalidate(aiConversationsProvider),
+              child: const Text('Coba lagi'),
+            ),
+          ],
+        ),
+      ),
+      data: (conversations) {
+        if (conversations.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 6),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'PERCAKAPAN TERAKHIR',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.7,
+                        color: AppColors.htmlTextSecondary,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => ref.invalidate(aiConversationsProvider),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 30),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text('Segarkan'),
+                  ),
+                ],
+              ),
+            ),
+            ...conversations.map(
+              (conversation) => Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Semantics(
+                  button: true,
+                  label: 'Buka percakapan ${conversation.title}',
+                  child: InkWell(
+                    onTap: () => _openConversation(conversation),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFAF7F2),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE8E0D5)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 18,
+                            color: AppColors.htmlPrimaryContainer,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  conversation.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.htmlPrimaryContainer,
+                                  ),
+                                ),
+                                Text(
+                                  conversation.lastMessage,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.htmlTextSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatLastActivity(
+                              conversation.updatedAt.toIso8601String(),
+                            ),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppColors.htmlTextTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 

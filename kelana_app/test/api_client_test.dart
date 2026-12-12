@@ -56,6 +56,19 @@ void main() {
       expect(intent.categories, isEmpty);
     });
 
+    test('ParsedIntent round-trips the AI conversation title', () {
+      final intent = ParsedIntent.fromJson({
+        'location': 'Bandung',
+        'conversation_title': 'Kuliner akhir pekan di Bandung',
+      });
+
+      expect(intent.conversationTitle, 'Kuliner akhir pekan di Bandung');
+      expect(
+        intent.toJson()['conversation_title'],
+        'Kuliner akhir pekan di Bandung',
+      );
+    });
+
     test('returns null for itinerary requests', () {
       expect(
         apiClient.handleLocalChitChat('Buat itinerary ke Bandung'),
@@ -96,6 +109,28 @@ void main() {
     expect(fakeClient.receivedHistory[1]['role'], 'model');
     expect(fakeClient.receivedHistory[1]['text'], startsWith('Hai!'));
     expect(notifier.state.parsedIntent?.budget, 100000000);
+    notifier.dispose();
+  });
+
+  test('conversation history records user and assistant turns', () async {
+    final fakeClient = _FakeApiClient();
+    final notifier = TripCreationNotifier(fakeClient);
+
+    await notifier.submitPrompt('Rencana ke Jogja');
+    await notifier.submitPrompt('Dua hari saja');
+
+    expect(fakeClient.receivedHistory, [
+      {'role': 'user', 'text': 'Rencana ke Jogja'},
+      {
+        'role': 'model',
+        'text': 'Budget Rp 100.000.000 tercatat. Mau ke kota mana?'
+      },
+    ]);
+    expect(notifier.state.conversationHistory, hasLength(4));
+    expect(notifier.state.conversationHistory[2], {
+      'role': 'user',
+      'text': 'Dua hari saja',
+    });
     notifier.dispose();
   });
 }

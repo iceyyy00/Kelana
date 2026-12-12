@@ -84,7 +84,7 @@ flutterfire configure --project=kelana-f39b1 --platforms=android,ios
 flutter pub get
 ```
 FlutterFire registers the native Firebase apps and generates `lib/firebase_options.dart`. The current Android/iOS startup uses the native Firebase configuration; include the web platform in `flutterfire configure` and initialize with `DefaultFirebaseOptions.currentPlatform` before enabling Firebase on web.
-3. Firestore itinerary records are stored by the authenticated backend under `users/{uid}/itineraries`; deploy the included rules and function from the repository root:
+3. Firestore itinerary and chat-session records are stored by the authenticated backend under `users/{uid}/itineraries` and `users/{uid}/chatSessions`. The Flutter app saves and loads chats through the authenticated `/api/chat-sessions` endpoints; it does not write chat documents directly from the client. Deploy the included rules and function from the repository root:
 ```bash
 firebase deploy --only firestore:rules,functions:backend
 ```

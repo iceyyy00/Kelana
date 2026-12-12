@@ -265,6 +265,113 @@ class ApiClient {
     }
   }
 
+  Future<Map<String, dynamic>> createChatSession({
+    required String id,
+    String title = 'Percakapan baru',
+  }) async {
+    final response = await _dio.post(
+      ApiConstants.chatSessions,
+      data: {'id': id, 'title': title},
+    );
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.data['success'] == true) {
+        return Map<String, dynamic>.from(response.data['data'] as Map);
+      }
+    }
+    throw Exception(response.data['error'] ?? 'Gagal membuat sesi chat.');
+  }
+
+  Future<Map<String, dynamic>> getChatSession(
+    String id, {
+    int limit = 100,
+  }) async {
+    final response = await _dio.get(
+      '${ApiConstants.chatSessions}/${Uri.encodeComponent(id)}',
+      queryParameters: {'limit': limit},
+    );
+    if (response.statusCode == 200 && response.data['success'] == true) {
+      return Map<String, dynamic>.from(response.data['data'] as Map);
+    }
+    throw Exception(response.data['error'] ?? 'Gagal memuat sesi chat.');
+  }
+
+  Future<Map<String, dynamic>> listChatSessions({int limit = 100}) async {
+    final response = await _dio.get(
+      ApiConstants.chatSessions,
+      queryParameters: {'limit': limit},
+    );
+    if (response.statusCode == 200 && response.data['success'] == true) {
+      return Map<String, dynamic>.from(response.data as Map);
+    }
+    throw Exception(response.data['error'] ?? 'Gagal memuat daftar sesi chat.');
+  }
+
+  Future<Map<String, dynamic>> appendChatMessage({
+    required String sessionId,
+    required String messageId,
+    required String role,
+    required String text,
+    required int sequence,
+    String? title,
+    Map<String, dynamic>? parsedIntent,
+  }) async {
+    final response = await _dio.post(
+      '${ApiConstants.chatSessions}/${Uri.encodeComponent(sessionId)}/messages',
+      data: {
+        'messageId': messageId,
+        'role': role,
+        'text': text,
+        'sequence': sequence,
+        if (title != null) 'title': title,
+        if (parsedIntent != null) 'parsedIntent': parsedIntent,
+      },
+    );
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.data['success'] == true) {
+        return Map<String, dynamic>.from(response.data['data'] as Map);
+      }
+    }
+    throw Exception(response.data['error'] ?? 'Gagal menyimpan pesan chat.');
+  }
+
+  Future<Map<String, dynamic>> setChatSessionStatus(
+    String id,
+    String status,
+  ) async {
+    final action = status == 'closed' ? 'close' : 'resume';
+    final response = await _dio.post(
+      '${ApiConstants.chatSessions}/${Uri.encodeComponent(id)}/$action',
+    );
+    if (response.statusCode == 200 && response.data['success'] == true) {
+      return Map<String, dynamic>.from(response.data['data'] as Map);
+    }
+    throw Exception(response.data['error'] ?? 'Gagal memperbarui sesi chat.');
+  }
+
+  Future<Map<String, dynamic>> updateChatSessionIntent(
+    String id,
+    Map<String, dynamic> intent,
+  ) async {
+    final response = await _dio.put(
+      '${ApiConstants.chatSessions}/${Uri.encodeComponent(id)}/intent',
+      data: {'intent': intent},
+    );
+    if (response.statusCode == 200 && response.data['success'] == true) {
+      return Map<String, dynamic>.from(response.data['data'] as Map);
+    }
+    throw Exception(
+        response.data['error'] ?? 'Gagal menyimpan intent sesi chat.');
+  }
+
+  Future<void> deleteChatSession(String id) async {
+    final response = await _dio.delete(
+      '${ApiConstants.chatSessions}/${Uri.encodeComponent(id)}',
+    );
+    if (response.statusCode != 200 || response.data['success'] != true) {
+      throw Exception(response.data['error'] ?? 'Gagal menghapus sesi chat.');
+    }
+  }
+
   /// 5. Fetch Shared Itinerary
   Future<Itinerary?> getSharedItinerary(String shareCode) async {
     try {

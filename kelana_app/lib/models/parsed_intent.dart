@@ -9,6 +9,7 @@ class ParsedIntent {
   final int peopleCount;
   final String userNotes;
   final String? chatResponse;
+  final String? conversationTitle;
 
   ParsedIntent({
     required this.location,
@@ -21,6 +22,7 @@ class ParsedIntent {
     required this.peopleCount,
     required this.userNotes,
     this.chatResponse,
+    this.conversationTitle,
   });
 
   factory ParsedIntent.fromJson(Map<String, dynamic> json) {
@@ -39,6 +41,7 @@ class ParsedIntent {
       peopleCount: (json['peopleCount'] as num?)?.toInt() ?? 0,
       userNotes: json['userNotes'] as String? ?? '',
       chatResponse: json['chat_response'] as String?,
+      conversationTitle: json['conversation_title'] as String?,
     );
   }
 
@@ -54,6 +57,7 @@ class ParsedIntent {
       'peopleCount': peopleCount,
       'userNotes': userNotes,
       if (chatResponse != null) 'chat_response': chatResponse,
+      if (conversationTitle != null) 'conversation_title': conversationTitle,
     };
   }
 
@@ -68,6 +72,7 @@ class ParsedIntent {
     int? peopleCount,
     String? userNotes,
     String? chatResponse,
+    String? conversationTitle,
   }) {
     return ParsedIntent(
       location: location ?? this.location,
@@ -81,6 +86,7 @@ class ParsedIntent {
       peopleCount: peopleCount ?? this.peopleCount,
       userNotes: userNotes ?? this.userNotes,
       chatResponse: chatResponse ?? this.chatResponse,
+      conversationTitle: conversationTitle ?? this.conversationTitle,
     );
   }
 }

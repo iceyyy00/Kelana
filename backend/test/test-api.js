@@ -6,7 +6,10 @@ import {
   heuristicParseIntent,
   parseUserIntent,
   parseGeminiIntentResponse,
+  mergeConversationIntent,
 } from '../src/services/geminiService.js';
+import { buildManualItinerary } from '../src/services/manualItineraryService.js';
+import { geminiIntentResponseSchema } from '../src/schemas/intentSchema.js';
 
 const BASE_URL = `${process.env.TEST_BASE_URL || 'http://localhost:5000'}/api`;
 
