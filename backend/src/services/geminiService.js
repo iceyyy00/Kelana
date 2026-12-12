@@ -2,7 +2,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { config, isGeminiAvailable } from '../config/env.js';
 import { geminiIntentResponseSchema } from '../schemas/intentSchema.js';
 
-const GEMINI_MODEL_FALLBACKS = ['gemini-3.1-flash-lite', 'gemini-3.6-flash'];
+const GEMINI_MODEL_FALLBACKS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash'];
 
 function titleCase(value) {
   return value.replace(/\b\p{L}/gu, letter => letter.toUpperCase());

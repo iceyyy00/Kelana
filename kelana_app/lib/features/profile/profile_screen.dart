@@ -106,14 +106,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     CircleAvatar(
                       radius: 32,
                       backgroundColor: AppColors.primary,
-                      child: Text(
-                        (user?.name ?? 'U')[0].toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
+                      backgroundImage: user?.photoUrl != null
+                          ? NetworkImage(user!.photoUrl!)
+                          : null,
+                      child: user?.photoUrl == null
+                          ? Text(
+                              (user?.name ?? 'U')[0].toUpperCase(),
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            )
+                          : null,
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -286,8 +291,41 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
               ),
               onPressed: () async {
+                final shouldLogout = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Keluar dari akun?'),
+                        content: const Text(
+                          'Sesi Google dan akun Kelana Anda akan ditutup.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.of(dialogContext).pop(false),
+                            child: const Text('Batal'),
+                          ),
+                          FilledButton(
+                            onPressed: () =>
+                                Navigator.of(dialogContext).pop(true),
+                            child: const Text('Keluar'),
+                          ),
+                        ],
+                      ),
+                    ) ??
+                    false;
+
+                if (!shouldLogout) return;
+                if (!context.mounted) return;
+                final messenger = ScaffoldMessenger.of(context);
+                final router = GoRouter.of(context);
                 await ref.read(authProvider.notifier).logout();
-                if (mounted) context.go('/login');
+                final logoutError = ref.read(authProvider).errorMessage;
+                if (logoutError != null) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(logoutError)),
+                  );
+                }
+                router.go('/login');
               },
             ),
 

@@ -27,6 +27,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     _scrollController.addListener(_handleScroll);
   }
 
+  void _scrollToBottom() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      _scrollController.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOut,
+    );
+  }
+
   void _handleScroll() {
     final shouldShowBorder = _scrollController.offset > 0;
     if (_showScrollBorder.value != shouldShowBorder) {
@@ -46,7 +55,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   void _sendMessage([String? value]) {
     final message = (value ?? _messageController.text).trim();
     if (message.isEmpty) return;
-    ref.read(tripCreationProvider.notifier).submitPrompt(message);
+    ref.read(tripCreationProvider.notifier).submitPrompt(message).then((_) {
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+    });
     _messageController.clear();
   }
 
@@ -153,6 +165,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(tripCreationProvider);
     final intent = state.parsedIntent;
+    ref.listen(tripCreationProvider, (previous, next) {
+      if (previous?.conversationHistory.length !=
+          next.conversationHistory.length) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+      }
+    });
 
     return Scaffold(
       backgroundColor: AppColors.htmlBackground,
@@ -399,7 +417,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                         ],
                       ),
                     ),
-                  ] else if (!state.isLoading) ...[
+                  ] else if (state.conversationHistory.isEmpty &&
+                      !state.isLoading) ...[
                     const SizedBox(height: 70),
                     const Icon(Icons.auto_awesome,
                         size: 38, color: AppColors.htmlPrimaryContainer),
@@ -491,6 +510,44 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         ),
       ),
       bottomNavigationBar: const KelanaBottomNavigation(currentPath: '/chat'),
+    );
+  }
+
+  Widget _buildChatMessage(Map<String, String> message) {
+    final isUser = message['role'] == 'user';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Align(
+        alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 340),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          decoration: BoxDecoration(
+            color: isUser
+                ? AppColors.htmlPrimaryContainer
+                : AppColors.htmlSurfaceContainerLow,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(18),
+              topRight: const Radius.circular(18),
+              bottomLeft: Radius.circular(isUser ? 18 : 4),
+              bottomRight: Radius.circular(isUser ? 4 : 18),
+            ),
+            border: isUser
+                ? null
+                : Border.all(
+                    color: AppColors.htmlBorder.withValues(alpha: 0.8),
+                  ),
+          ),
+          child: Text(
+            message['text'] ?? '',
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.45,
+              color: isUser ? Colors.white : AppColors.htmlPrimary,
+            ),
+          ),
+        ),
+      ),
     );
   }
 

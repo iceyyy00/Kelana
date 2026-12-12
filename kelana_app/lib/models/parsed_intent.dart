@@ -28,17 +28,17 @@ class ParsedIntent {
   factory ParsedIntent.fromJson(Map<String, dynamic> json) {
     return ParsedIntent(
       location: json['location'] as String? ?? '',
-      budget: (json['budget'] as num?)?.toInt() ?? 100000,
-      budgetLevel: json['budgetLevel'] as String? ?? 'budget',
-      foodBudgetPercent: (json['foodBudgetPercent'] as num?)?.toInt() ?? 50,
+      budget: (json['budget'] as num?)?.toInt() ?? 0,
+      budgetLevel: json['budgetLevel'] as String? ?? 'unspecified',
+      foodBudgetPercent: (json['foodBudgetPercent'] as num?)?.toInt() ?? 0,
       accommodationBudgetPercent:
-          (json['accommodationBudgetPercent'] as num?)?.toInt() ?? 20,
+          (json['accommodationBudgetPercent'] as num?)?.toInt() ?? 0,
       categories: (json['categories'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           [],
       dateTime: json['dateTime'] as String? ?? 'Belum ditentukan',
-      peopleCount: (json['peopleCount'] as num?)?.toInt() ?? 1,
+      peopleCount: (json['peopleCount'] as num?)?.toInt() ?? 0,
       userNotes: json['userNotes'] as String? ?? '',
       chatResponse: json['chat_response'] as String?,
       conversationTitle: json['conversation_title'] as String?,

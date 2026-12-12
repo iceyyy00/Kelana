@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/user_profile.dart';
+import '../services/auth_service.dart';
 
 String? _normalizeError(String? raw) {
   final trimmed = raw?.trim();
@@ -39,6 +40,7 @@ class AuthState {
 
 class AuthNotifier extends StateNotifier<AuthState> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final AuthService _authService = AuthService();
 
   AuthNotifier() : super(AuthState()) {
     _auth.authStateChanges().listen((user) {
@@ -172,9 +174,61 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<bool> loginWithGoogle() async {
+    clearError();
+    state = state.copyWith(isLoading: true, errorMessage: null);
+
+    try {
+      final credential = await _authService.signInWithGoogle();
+      if (credential == null) {
+        state = state.copyWith(isLoading: false);
+        return false;
+      }
+
+      state = state.copyWith(isLoading: false, isAuthenticated: true);
+      return true;
+    } on AuthServiceException catch (error) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: error.message,
+      );
+      return false;
+    } catch (_) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: 'Terjadi kesalahan saat login Google.',
+      );
+      return false;
+    }
+  }
+
   Future<void> logout() async {
-    await _auth.signOut();
-    state = AuthState(isAuthenticated: false);
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      await _authService.signOut();
+      state = AuthState(isAuthenticated: false);
+    } on AuthServiceException catch (error) {
+      final isStillAuthenticated = _auth.currentUser != null;
+      state = AuthState(
+        isAuthenticated: isStillAuthenticated,
+        user: isStillAuthenticated ? state.user : null,
+        errorMessage: error.message,
+      );
+    } on FirebaseAuthException catch (error) {
+      final isStillAuthenticated = _auth.currentUser != null;
+      state = AuthState(
+        isAuthenticated: isStillAuthenticated,
+        user: isStillAuthenticated ? state.user : null,
+        errorMessage: error.message ?? 'Gagal keluar dari akun.',
+      );
+    } catch (_) {
+      final isStillAuthenticated = _auth.currentUser != null;
+      state = AuthState(
+        isAuthenticated: isStillAuthenticated,
+        user: isStillAuthenticated ? state.user : null,
+        errorMessage: 'Terjadi kesalahan saat keluar dari akun.',
+      );
+    }
   }
 
   void clearError() {

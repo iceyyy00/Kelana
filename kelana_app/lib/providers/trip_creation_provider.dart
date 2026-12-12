@@ -239,6 +239,123 @@ class TripCreationNotifier extends StateNotifier<TripCreationState> {
     }
   }
 
+  Future<void> _persistClosedSession(TripCreationState closedState) async {
+    try {
+      if (closedState.sessionId == null) return;
+      final prefs = await SharedPreferences.getInstance();
+      final sessionsJson = prefs.getString(_sessionsKey);
+      final sessions = sessionsJson == null
+          ? <String, dynamic>{}
+          : Map<String, dynamic>.from(
+              jsonDecode(sessionsJson) as Map<String, dynamic>,
+            );
+      final lastMessage = closedState.conversationHistory.isEmpty
+          ? ''
+          : closedState.conversationHistory.last['text'] ?? '';
+      sessions[closedState.sessionId!] = {
+        'id': closedState.sessionId,
+        'title': closedState.sessionTitle,
+        'preview': lastMessage,
+        'status': 'closed',
+        'updatedAt':
+            (closedState.sessionUpdatedAt ?? DateTime.now()).toIso8601String(),
+        'history': closedState.conversationHistory,
+        'parsedIntent': closedState.parsedIntent?.toJson(),
+        'rawQuery': closedState.rawQuery,
+      };
+      await prefs.setString(_sessionsKey, jsonEncode(sessions));
+    } catch (_) {
+      // State remains usable when platform storage is unavailable.
+    }
+  }
+
+  Future<void> _persistSession() async {
+    try {
+      if (state.sessionId == null) return;
+      final prefs = await SharedPreferences.getInstance();
+      final sessionsJson = prefs.getString(_sessionsKey);
+      final sessions = sessionsJson == null
+          ? <String, dynamic>{}
+          : Map<String, dynamic>.from(
+              jsonDecode(sessionsJson) as Map<String, dynamic>,
+            );
+
+      final lastMessage = state.conversationHistory.isEmpty
+          ? ''
+          : state.conversationHistory.last['text'] ?? '';
+      sessions[state.sessionId!] = {
+        'id': state.sessionId,
+        'title': state.sessionTitle,
+        'preview': lastMessage,
+        'status': state.sessionStatus,
+        'updatedAt':
+            (state.sessionUpdatedAt ?? DateTime.now()).toIso8601String(),
+        'history': state.conversationHistory,
+        'parsedIntent': state.parsedIntent?.toJson(),
+        'rawQuery': state.rawQuery,
+      };
+      await prefs.setString(_sessionsKey, jsonEncode(sessions));
+      await prefs.setString(_activeSessionKey, state.sessionId!);
+    } catch (_) {
+      // State remains usable when platform storage is unavailable.
+    }
+  }
+
+  Future<Map<String, dynamic>> loadSessions() async {
+    final prefs = await SharedPreferences.getInstance();
+    final sessionsJson = prefs.getString(_sessionsKey);
+    if (sessionsJson == null) return {};
+    return Map<String, dynamic>.from(
+      jsonDecode(sessionsJson) as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> loadSession(String sessionId) async {
+    final sessions = await loadSessions();
+    final session =
+        Map<String, dynamic>.from(sessions[sessionId] as Map<String, dynamic>);
+    final history = (session['history'] as List<dynamic>? ?? const [])
+        .map((message) => Map<String, String>.from(message as Map))
+        .toList();
+    final intentJson = session['parsedIntent'] as Map<String, dynamic>?;
+
+    state = TripCreationState(
+      conversationHistory: history,
+      rawQuery: session['rawQuery'] as String? ?? '',
+      sessionId: sessionId,
+      sessionStatus: 'ongoing',
+      sessionTitle: session['title'] as String?,
+      sessionUpdatedAt:
+          DateTime.tryParse(session['updatedAt'] as String? ?? ''),
+      parsedIntent:
+          intentJson == null ? null : ParsedIntent.fromJson(intentJson),
+    );
+    await _persistSession();
+  }
+
+  Future<void> closeSession() async {
+    if (state.sessionId == null) return;
+    state = state.copyWith(sessionStatus: 'closed');
+    await _persistSession();
+  }
+
+  Future<void> deleteSession(String sessionId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final sessions = await loadSessions();
+    sessions.remove(sessionId);
+    await prefs.setString(_sessionsKey, jsonEncode(sessions));
+    if (state.sessionId == sessionId) {
+      state = TripCreationState();
+      await prefs.remove(_activeSessionKey);
+    }
+  }
+
+  Future<void> restoreActiveSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final sessionId = prefs.getString(_activeSessionKey);
+    if (sessionId != null) await loadSession(sessionId);
+  }
+
   /// Update parsed intent fields manually from confirmation card
   void updateParsedIntent(ParsedIntent newIntent) {
     state = state.copyWith(parsedIntent: newIntent);
@@ -441,7 +558,18 @@ class TripCreationNotifier extends StateNotifier<TripCreationState> {
   }
 
   void reset() {
+    if (state.sessionId != null) {
+      final closedState = state.copyWith(sessionStatus: 'closed');
+      _persistClosedSession(closedState);
+    }
     state = TripCreationState();
+    SharedPreferences.getInstance().then((prefs) {
+      prefs.remove(_activeSessionKey);
+    }).catchError((_) {});
+  }
+
+  void newChat() {
+    reset();
   }
 }
 

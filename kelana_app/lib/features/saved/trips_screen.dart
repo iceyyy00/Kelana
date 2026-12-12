@@ -252,6 +252,25 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
                                     children: [
                                       Row(
                                         children: [
+                                          const Icon(
+                                            Icons.check_circle_outline,
+                                            size: 17,
+                                            color: AppColors.success,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            '${itinerary.visitedCount}/${itinerary.places.length} checkpoint',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Row(
+                                        children: [
                                           _TripMetric(
                                               label: 'Estimasi Anggaran',
                                               value: currency.format(itinerary
